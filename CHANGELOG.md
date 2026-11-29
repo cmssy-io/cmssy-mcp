@@ -7,7 +7,11 @@
   `record_order_invoice_correction` forward `issuedAt`, `create_shipment` and
   `update_shipment` forward `shippedAt` and `deliveredAt` - when the payment,
   invoice or parcel really happened. Omitted, the key is not sent and the API
-  records the write time; bounds are checked server-side.
+  picks the date (the write time; an omitted `shippedAt` takes `deliveredAt`
+  when one is given). Shipment dates apply only on the write that moves the
+  parcel into that status. Bounds are checked server-side.
+- Vendored `schema.graphql` synced with production, so `operations.validate`
+  checks the new input fields.
 
 ## 0.149.1
 

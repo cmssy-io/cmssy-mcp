@@ -118,6 +118,57 @@ const PAYLOADS: Array<[string, string, Record<string, unknown>]> = [
       ],
     },
   ],
+  [
+    "MarkOrderPaidInput with paidAt (CMS-2309)",
+    "MarkOrderPaidInput",
+    {
+      orderId: "o1",
+      amount: 100,
+      reference: "r1",
+      provider: "manual",
+      paidAt: "2026-11-20T09:30:00.000Z",
+    },
+  ],
+  [
+    "RecordOrderPaymentInput with paidAt (CMS-2309)",
+    "RecordOrderPaymentInput",
+    {
+      orderId: "o1",
+      amount: 100,
+      reference: "r1",
+      paidAt: "2026-11-20T09:30:00.000Z",
+    },
+  ],
+  [
+    "RecordOrderInvoiceInput with issuedAt (CMS-2309)",
+    "RecordOrderInvoiceInput",
+    {
+      orderId: "o1",
+      number: "FV/1/2026",
+      issuedAt: "2026-11-20T09:30:00.000Z",
+    },
+  ],
+  [
+    "CreateShipmentInput with shippedAt and deliveredAt (CMS-2309)",
+    "CreateShipmentInput",
+    {
+      orderId: "o1",
+      status: "delivered",
+      shippedAt: "2026-11-20T09:30:00.000Z",
+      deliveredAt: "2026-11-22T14:00:00.000Z",
+    },
+  ],
+  [
+    "UpdateShipmentInput with shippedAt and deliveredAt (CMS-2309)",
+    "UpdateShipmentInput",
+    {
+      orderId: "o1",
+      shipmentId: "s1",
+      status: "delivered",
+      shippedAt: "2026-11-20T09:30:00.000Z",
+      deliveredAt: "2026-11-22T14:00:00.000Z",
+    },
+  ],
 ];
 
 describe("MCP variable payloads satisfy the backend SDL", () => {
