@@ -2601,6 +2601,7 @@ export function createMcpWorkspaceOps(
             amount: payment.amount,
             reference: payment.reference,
             provider: payment.provider ?? "manual",
+            ...(payment.paidAt !== undefined && { paidAt: payment.paidAt }),
           },
         });
         const o = res.order.markPaid;
@@ -2617,6 +2618,7 @@ export function createMcpWorkspaceOps(
             amount: payment.amount,
             reference: payment.reference,
             provider: payment.provider,
+            ...(payment.paidAt !== undefined && { paidAt: payment.paidAt }),
           },
         });
         const o = res.order.recordPayment;
@@ -2760,6 +2762,9 @@ export function createMcpWorkspaceOps(
             number: invoice.number,
             url: invoice.url,
             provider: invoice.provider,
+            ...(invoice.issuedAt !== undefined && {
+              issuedAt: invoice.issuedAt,
+            }),
           },
         });
         const o = res.order.recordInvoice;
@@ -2779,6 +2784,9 @@ export function createMcpWorkspaceOps(
             number: invoice.number,
             url: invoice.url,
             provider: invoice.provider,
+            ...(invoice.issuedAt !== undefined && {
+              issuedAt: invoice.issuedAt,
+            }),
           },
         });
         const o = res.order.recordInvoiceCorrection;
