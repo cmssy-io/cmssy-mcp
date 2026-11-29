@@ -229,6 +229,7 @@ describe("order invoices", () => {
       "kind",
       "number",
       "provider",
+      "recordedAt",
       "url",
     ]);
     const invoices = [
@@ -1084,4 +1085,62 @@ describe("occurrence dates (CMS-2309)", () => {
       }
     });
   }
+});
+
+describe("get_order recorded and paid dates (CMS-2309)", () => {
+  it("selects recordedAt on every payment and invoice, and the order's paidAt", () => {
+    expect(selectedUnder(ORDER_BY_ID_QUERY, "payments").has("recordedAt")).toBe(
+      true,
+    );
+    expect(selectedUnder(ORDER_BY_ID_QUERY, "invoices").has("recordedAt")).toBe(
+      true,
+    );
+    expect(selectedUnder(ORDER_BY_ID_QUERY, "get").has("paidAt")).toBe(true);
+  });
+
+  it("hands back paidAt and each entry's recordedAt, and null paidAt with no payments for an unpaid order", async () => {
+    const payments = [
+      {
+        amount: 100,
+        reference: "r-1",
+        provider: "manual",
+        at: "2026-11-20T09:30:00.000Z",
+        recordedAt: "2026-11-22T08:00:00.000Z",
+      },
+    ];
+    const invoices = [
+      {
+        kind: "invoice",
+        number: "FV/1/2026",
+        url: null,
+        provider: null,
+        issuedAt: "2026-11-20T10:00:00.000Z",
+        recordedAt: "2026-11-22T08:05:00.000Z",
+      },
+    ];
+    const { client } = clientAnswering([
+      {
+        order: {
+          get: {
+            ...rawSummary,
+            paidAt: "2026-11-20T09:30:00.000Z",
+            payments,
+            invoices,
+          },
+        },
+      },
+      { order: { get: { ...rawSummary } } },
+    ]);
+    const ops = createMcpWorkspaceOps(client);
+
+    expect(await ops.orders.get("o-1")).toMatchObject({
+      paidAt: "2026-11-20T09:30:00.000Z",
+      payments,
+      invoices,
+    });
+    expect(await ops.orders.get("o-1")).toMatchObject({
+      paidAt: null,
+      payments: [],
+    });
+  });
 });

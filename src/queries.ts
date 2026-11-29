@@ -1461,7 +1461,7 @@ const ORDER_FRAGMENT = `
   invoiceUrl
   invoiceProvider
   invoicedAt
-  invoices { kind number url provider issuedAt }
+  invoices { kind number url provider issuedAt recordedAt }
   canceledAt
   pipelineStageId
   poNumber
@@ -1500,7 +1500,7 @@ const ORDER_FRAGMENT = `
     priceListId
     priceListSource
   }
-  payments { amount reference provider at }
+  payments { amount reference provider at recordedAt }
   taxSummary { name rate base amount }
   customFields
   createdAt

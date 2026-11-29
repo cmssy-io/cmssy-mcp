@@ -34,6 +34,7 @@ import type {
   OrderShipment,
   OrderReturn,
   OrderInvoice,
+  OrderPayment,
   PriceListSummary,
   PriceListEntry,
   CompanyTaxPreferences,
@@ -2483,9 +2484,10 @@ export function createMcpWorkspaceOps(
               refundedAmount?: number | null;
               refundedAt?: string | null;
               refundReferences?: string[] | null;
+              paidAt?: string | null;
               invoices?: OrderInvoice[] | null;
               items?: unknown;
-              payments?: unknown;
+              payments?: OrderPayment[] | null;
               shipments?: OrderShipment[] | null;
               returns?: OrderReturn[] | null;
               customFields?: Record<string, unknown> | null;
@@ -2535,9 +2537,10 @@ export function createMcpWorkspaceOps(
           refundedAmount: o.refundedAmount ?? null,
           refundedAt: o.refundedAt ?? null,
           refundReferences: o.refundReferences ?? [],
+          paidAt: o.paidAt ?? null,
           invoices: o.invoices ?? [],
           items: o.items ?? null,
-          payments: o.payments ?? null,
+          payments: o.payments ?? [],
           shipments: o.shipments ?? [],
           returns: o.returns ?? [],
           customFields: o.customFields ?? {},
