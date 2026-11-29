@@ -1,5 +1,14 @@
 # @cmssy/mcp-server
 
+## 0.150.0
+
+- Occurrence dates (`@cmssy/ai-tools` 0.122.0, CMS-2309): `mark_order_paid`
+  and `record_order_payment` forward `paidAt`, `record_order_invoice` and
+  `record_order_invoice_correction` forward `issuedAt`, `create_shipment` and
+  `update_shipment` forward `shippedAt` and `deliveredAt` - when the payment,
+  invoice or parcel really happened. Omitted, the key is not sent and the API
+  records the write time; bounds are checked server-side.
+
 ## 0.149.1
 
 - `@cmssy/ai-tools` 0.121.0: `mark_order_paid`, `record_order_payment`,

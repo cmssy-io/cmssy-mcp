@@ -1000,3 +1000,88 @@ describe("sales_report over order.salesReport (CMS-2310)", () => {
     expect(sent).toEqual([]);
   });
 });
+
+describe("occurrence dates (CMS-2309)", () => {
+  const done = { id: "o-1", orderNumber: 11 };
+  const at = "2026-11-20T09:30:00.000Z";
+  const later = "2026-11-22T14:00:00.000Z";
+
+  type Case = {
+    name: string;
+    dates: Record<string, string>;
+    write: (
+      ops: ReturnType<typeof createMcpWorkspaceOps>,
+      dates: Record<string, string>,
+    ) => Promise<unknown>;
+  };
+
+  const cases: Case[] = [
+    {
+      name: "markPaid",
+      dates: { paidAt: at },
+      write: (ops, d) =>
+        ops.orders.markPaid("o-1", { amount: 100, reference: "r-1", ...d }),
+    },
+    {
+      name: "recordPayment",
+      dates: { paidAt: at },
+      write: (ops, d) =>
+        ops.orders.recordPayment("o-1", {
+          amount: 100,
+          reference: "r-1",
+          ...d,
+        }),
+    },
+    {
+      name: "recordInvoice",
+      dates: { issuedAt: at },
+      write: (ops, d) =>
+        ops.orders.recordInvoice("o-1", { number: "FV/1/2026", ...d }),
+    },
+    {
+      name: "recordInvoiceCorrection",
+      dates: { issuedAt: at },
+      write: (ops, d) =>
+        ops.orders.recordInvoiceCorrection("o-1", {
+          number: "FK/1/2026",
+          ...d,
+        }),
+    },
+    {
+      name: "createShipment",
+      dates: { shippedAt: at, deliveredAt: later },
+      write: (ops, d) =>
+        ops.orders.createShipment("o-1", { status: "delivered", ...d }),
+    },
+    {
+      name: "updateShipment",
+      dates: { shippedAt: at, deliveredAt: later },
+      write: (ops, d) =>
+        ops.orders.updateShipment("o-1", "s-1", {
+          status: "delivered",
+          ...d,
+        }),
+    },
+  ];
+
+  for (const c of cases) {
+    it(`${c.name} forwards the dates it is given and leaves them out when omitted`, async () => {
+      const { client, sent } = clientAnswering([
+        { order: { [c.name]: done } },
+        { order: { [c.name]: done } },
+      ]);
+      const ops = createMcpWorkspaceOps(client);
+
+      await c.write(ops, c.dates);
+      await c.write(ops, {});
+
+      const [given, omitted] = sent.map(
+        (s) => s.variables.input as Record<string, unknown>,
+      );
+      expect(given).toMatchObject(c.dates);
+      for (const key of Object.keys(c.dates)) {
+        expect(Object.keys(omitted!)).not.toContain(key);
+      }
+    });
+  }
+});
