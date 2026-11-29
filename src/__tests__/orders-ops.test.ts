@@ -1089,16 +1089,20 @@ describe("occurrence dates (CMS-2309)", () => {
 
 describe("get_order recorded and paid dates (CMS-2309)", () => {
   it("selects recordedAt on every payment and invoice, and the order's paidAt", () => {
-    expect(selectedUnder(ORDER_BY_ID_QUERY, "payments").has("recordedAt")).toBe(
-      true,
-    );
+    expect([...selectedUnder(ORDER_BY_ID_QUERY, "payments")].sort()).toEqual([
+      "amount",
+      "at",
+      "provider",
+      "recordedAt",
+      "reference",
+    ]);
     expect(selectedUnder(ORDER_BY_ID_QUERY, "invoices").has("recordedAt")).toBe(
       true,
     );
     expect(selectedUnder(ORDER_BY_ID_QUERY, "get").has("paidAt")).toBe(true);
   });
 
-  it("hands back paidAt and each entry's recordedAt, and null paidAt with no payments for an unpaid order", async () => {
+  it("hands back paidAt and each entry's recordedAt, and null paidAt with no payments when the API sends neither", async () => {
     const payments = [
       {
         amount: 100,

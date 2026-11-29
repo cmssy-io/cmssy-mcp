@@ -5,8 +5,7 @@
 - `get_order` (`@cmssy/ai-tools` 0.123.0, CMS-2309) returns `recordedAt` - when
   cmssy recorded the entry - on every payment and invoice, next to its
   occurrence date (`at`, `issuedAt`), and the order's `paidAt`: the first time
-  the balance was covered, kept once set. `payments` is a typed list and comes
-  back as `[]` when the order has none (was `null`).
+  the balance was covered, kept once set. `payments` is a typed list.
 
 ## 0.150.0
 
