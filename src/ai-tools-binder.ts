@@ -52,7 +52,7 @@ export function toolInputSchema(
   return declared.safeExtend({ ...coerced, ...extra }).strict();
 }
 
-const READ_NAME = /^(get|list|search)_/;
+const READ_NAME = /^(get|list|search)_|_report$/;
 const ADDITIVE_NAME = /^(create|upload)_/;
 const SENDS_DATA_OUT = new Set(["create_webhook"]);
 // Reads gated behind a write permission: only who can delete sees the trash,

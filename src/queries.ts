@@ -1579,6 +1579,46 @@ export const ORDERS_QUERY = `
   }
 `;
 
+export const SALES_REPORT_QUERY = `
+  query SalesReport(
+    $groupBy: SalesReportGroupBy!
+    $sortBy: SalesReportSort
+    $dateFrom: DateTime
+    $dateTo: DateTime
+    $state: OrderState
+    $paymentStatus: String
+    $fulfillmentStatus: String
+    $currency: String
+    $companyId: ID
+    $customerId: ID
+    $sku: String
+    $skip: Int
+    $limit: Int
+  ) {
+    order {
+      salesReport(
+        groupBy: $groupBy
+        sortBy: $sortBy
+        dateFrom: $dateFrom
+        dateTo: $dateTo
+        state: $state
+        paymentStatus: $paymentStatus
+        fulfillmentStatus: $fulfillmentStatus
+        currency: $currency
+        companyId: $companyId
+        customerId: $customerId
+        sku: $sku
+        skip: $skip
+        limit: $limit
+      ) {
+        rows { key label currency quantity netAmount orderCount }
+        total
+        hasMore
+      }
+    }
+  }
+`;
+
 const ORDER_ACK_FRAGMENT = `
   id
   orderNumber

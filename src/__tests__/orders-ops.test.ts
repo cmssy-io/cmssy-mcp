@@ -1,6 +1,6 @@
 import { parse, visit, type FieldNode } from "graphql";
 import { describe, expect, it, vi } from "vitest";
-import { listOrdersTool } from "@cmssy/ai-tools";
+import { listOrdersTool, salesReportTool } from "@cmssy/ai-tools";
 
 import { createMcpWorkspaceOps } from "../ai-tools-ops.js";
 import type { CmssyClient } from "../graphql-client.js";
@@ -17,6 +17,7 @@ import {
   UPDATE_RETURN_TRACKING_MUTATION,
   ORDER_BY_ID_QUERY,
   ORDERS_QUERY,
+  SALES_REPORT_QUERY,
   RECORD_ORDER_INVOICE_CORRECTION_MUTATION,
   RECORD_ORDER_INVOICE_MUTATION,
   REOPEN_ORDER_MUTATION,
@@ -840,6 +841,159 @@ describe("list_orders currency filter and paging (CMS-2143)", () => {
     for (const args of [{ offset: 20 }, { limit: 101 }, { currency: "eur" }]) {
       expect(
         validationRefusal(await callBound(mcp, "list_orders", args)),
+        JSON.stringify(args),
+      ).not.toBeNull();
+    }
+    expect(sent).toEqual([]);
+  });
+});
+
+describe("sales_report over order.salesReport (CMS-2310)", () => {
+  const report = {
+    order: {
+      salesReport: {
+        rows: [
+          {
+            key: "SKU-1",
+            label: "Widget",
+            currency: "PLN",
+            quantity: 12,
+            netAmount: 120000,
+            orderCount: 3,
+          },
+          {
+            key: null,
+            label: null,
+            currency: "EUR",
+            quantity: 1,
+            netAmount: 500,
+            orderCount: 1,
+          },
+        ],
+        total: 7,
+        hasMore: true,
+      },
+    },
+  };
+
+  it("sends every filter as its own variable of the salesReport query", async () => {
+    const { client, sent } = clientAnswering([report]);
+
+    await createMcpWorkspaceOps(client).orders.salesReport({
+      groupBy: "COMPANY",
+      sortBy: "QUANTITY",
+      dateFrom: "2026-01-01T00:00:00.000Z",
+      dateTo: "2026-06-30T23:59:59.999Z",
+      state: "closed",
+      paymentStatus: "paid",
+      fulfillmentStatus: "fulfilled",
+      currency: "PLN",
+      companyId: "c-1",
+      customerId: "cu-1",
+      sku: "SKU-1",
+      skip: 50,
+      limit: 25,
+    });
+
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.document).toBe(SALES_REPORT_QUERY);
+    expect(sent[0]!.variables).toEqual({
+      groupBy: "COMPANY",
+      sortBy: "QUANTITY",
+      dateFrom: "2026-01-01T00:00:00.000Z",
+      dateTo: "2026-06-30T23:59:59.999Z",
+      state: "closed",
+      paymentStatus: "paid",
+      fulfillmentStatus: "fulfilled",
+      currency: "PLN",
+      companyId: "c-1",
+      customerId: "cu-1",
+      sku: "SKU-1",
+      skip: 50,
+      limit: 25,
+    });
+  });
+
+  it("selects every row field and the paging fields", () => {
+    expect(selectedUnder(SALES_REPORT_QUERY, "rows")).toEqual(
+      new Set(["key", "label", "currency", "quantity", "netAmount", "orderCount"]),
+    );
+    expect(selectedUnder(SALES_REPORT_QUERY, "salesReport")).toEqual(
+      new Set(["rows", "total", "hasMore"]),
+    );
+  });
+
+  it("returns rows, total and hasMore, with a missing key or label as null", async () => {
+    const { client } = clientAnswering([
+      {
+        order: {
+          salesReport: {
+            rows: [
+              { currency: "PLN", quantity: 2, netAmount: 10, orderCount: 1 },
+            ],
+            total: 1,
+            hasMore: false,
+          },
+        },
+      },
+    ]);
+
+    const result = await createMcpWorkspaceOps(client).orders.salesReport({
+      groupBy: "SKU",
+    });
+
+    expect(result).toEqual({
+      rows: [
+        {
+          key: null,
+          label: null,
+          currency: "PLN",
+          quantity: 2,
+          netAmount: 10,
+          orderCount: 1,
+        },
+      ],
+      total: 1,
+      hasMore: false,
+    });
+  });
+
+  it("answers the bound tool with the API's rows, total and hasMore, the default page of 50 included", async () => {
+    const { client, sent } = clientAnswering([report]);
+    const mcp = await connectBound(
+      [salesReportTool],
+      createMcpWorkspaceOps(client),
+    );
+
+    const result = await callBound(mcp, "sales_report", { groupBy: "SKU" });
+
+    expect(result.isError).toBeFalsy();
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.variables).toMatchObject({ groupBy: "SKU", limit: 50 });
+    const text = (result.content as Array<{ type: string; text: string }>)[0]!
+      .text;
+    expect(JSON.parse(text)).toMatchObject({
+      count: 2,
+      total: 7,
+      hasMore: true,
+      rows: report.order.salesReport.rows,
+    });
+  });
+
+  it("refuses a missing groupBy, a page over the API's cap and a lowercase currency before calling the API", async () => {
+    const { client, sent } = clientAnswering([]);
+    const mcp = await connectBound(
+      [salesReportTool],
+      createMcpWorkspaceOps(client),
+    );
+
+    for (const args of [
+      {},
+      { groupBy: "SKU", limit: 101 },
+      { groupBy: "SKU", currency: "pln" },
+    ]) {
+      expect(
+        validationRefusal(await callBound(mcp, "sales_report", args)),
         JSON.stringify(args),
       ).not.toBeNull();
     }

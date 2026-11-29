@@ -67,6 +67,7 @@ import {
   resumeRecordImportTool,
   bulkUpdateRecordsTool,
   listOrdersTool,
+  salesReportTool,
   getOrderTool,
   getOrderPipelineTool,
   createManualOrderTool,
@@ -287,6 +288,7 @@ export function toolCatalogue(client: CmssyApi, uploadTool: AiTool): AiTool[] {
     // ─── Commerce: Orders ────────────────────────────────────────
 
     listOrdersTool,
+    salesReportTool,
     getOrderTool,
     getOrderPipelineTool,
     createManualOrderTool,
