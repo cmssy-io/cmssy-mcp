@@ -1,5 +1,14 @@
 # @cmssy/mcp-server
 
+## 0.149.1
+
+- `@cmssy/ai-tools` 0.121.0: `mark_order_paid`, `record_order_payment`,
+  `edit_order`, `create_discount`, `update_discount`, `set_discount_enabled`,
+  `set_price_list_entry`, `set_product_tiers`, `unsuspend_customer`,
+  `send_customer_password_reset` and `resend_customer_verification` are now
+  confirm-gated, so they carry `destructiveHint: true` and MCP clients ask
+  before running them.
+
 ## 0.149.0
 
 - `sales_report` (`@cmssy/ai-tools` 0.120.0, CMS-2310): order lines summed
