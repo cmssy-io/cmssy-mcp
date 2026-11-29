@@ -1,5 +1,13 @@
 # @cmssy/mcp-server
 
+## 0.149.0
+
+- `sales_report` (`@cmssy/ai-tools` 0.120.0, CMS-2310): order lines summed
+  by SKU, company or month over `order.salesReport`, one row per key and
+  currency with quantity, net amount in minor units and order count. Filters
+  by date range, state, payment and fulfillment status, currency, company,
+  customer and SKU; pages with `skip`. Read-only, needs `orders:view`.
+
 ## 0.148.2
 
 - `list_media_folders` without `parentId` lists the top-level folders, as its

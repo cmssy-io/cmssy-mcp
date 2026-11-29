@@ -259,6 +259,7 @@ are integer minor units (cents).** Order/discount write tools accept the
 | Tool                       | Description                                                        |
 | -------------------------- | ------------------------------------------------------------------ |
 | `list_orders`              | List orders by payment/fulfillment/delivery/state, warehouse queue, customer, currency, dates; pages with `cursor` (`nextCursor`), `skip` up to 10000 |
+| `sales_report`             | Net sales summed by SKU, company or month, one row per key and currency; filters by date, state, statuses, currency, company, customer, SKU; pages with `skip` |
 | `get_order`                | Get an order with items, payments, parcels, invoices and corrections, tax summary and treatment, sales channel and the price lists that priced it |
 | `get_order_pipeline`       | Get the workspace's configurable order pipeline stages             |
 | `create_manual_order`      | Create an admin-entered order, with an optional shipping address   |

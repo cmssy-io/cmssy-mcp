@@ -85,6 +85,7 @@ import {
   UNLOCK_CUSTOMER_MUTATION,
   FORMS_QUERY,
   ORDERS_QUERY,
+  SALES_REPORT_QUERY,
   DISCOUNTS_QUERY,
   CREATE_MODEL_RECORD_MUTATION,
   CREATE_DISCOUNT_MUTATION,
@@ -2388,6 +2389,50 @@ export function createMcpWorkspaceOps(
           total: res.order.list.total,
           hasMore: res.order.list.hasMore,
           nextCursor: res.order.list.nextCursor ?? null,
+        };
+      },
+      salesReport: async (options) => {
+        const res = await client.query<{
+          order: {
+            salesReport: {
+              rows: Array<{
+                key?: string | null;
+                label?: string | null;
+                currency: string;
+                quantity: number;
+                netAmount: number;
+                orderCount: number;
+              }>;
+              total: number;
+              hasMore: boolean;
+            };
+          };
+        }>(SALES_REPORT_QUERY, {
+          groupBy: options.groupBy,
+          sortBy: options.sortBy,
+          dateFrom: options.dateFrom,
+          dateTo: options.dateTo,
+          state: options.state,
+          paymentStatus: options.paymentStatus,
+          fulfillmentStatus: options.fulfillmentStatus,
+          currency: options.currency,
+          companyId: options.companyId,
+          customerId: options.customerId,
+          sku: options.sku,
+          skip: options.skip,
+          limit: options.limit,
+        });
+        return {
+          rows: res.order.salesReport.rows.map((r) => ({
+            key: r.key ?? null,
+            label: r.label ?? null,
+            currency: r.currency,
+            quantity: r.quantity,
+            netAmount: r.netAmount,
+            orderCount: r.orderCount,
+          })),
+          total: res.order.salesReport.total,
+          hasMore: res.order.salesReport.hasMore,
         };
       },
       get: async (id) => {
