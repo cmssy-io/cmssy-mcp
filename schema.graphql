@@ -4170,6 +4170,66 @@ type OrderQueries {
   nextNumber: Int!
   pipeline: OrderPipeline!
   queueCounts: OrderQueueCounts!
+
+  """
+  Order lines of the workspace summed by SKU, company or month, one row per group and currency. Net sales in minor units: line value excluding VAT, before the order discount and shipping; refunds and returns are not deducted. VAT is recomputed per line, so an order rounded per_rate can differ from its invoice by 1 minor unit per line. Unpaid orders count; only canceled orders are left out by default.
+  """
+  salesReport(
+    """
+    Only orders of this company - the key of a COMPANY row or companyId of an order.
+    """
+    companyId: ID
+
+    """Only orders placed in this currency (ISO 4217)."""
+    currency: String
+
+    """Only orders of this customer."""
+    customerId: ID
+
+    """
+    Only orders created at or after this moment (order createdAt, inclusive).
+    """
+    dateFrom: DateTime
+
+    """
+    Only orders created at or before this moment (order createdAt, inclusive).
+    """
+    dateTo: DateTime
+
+    """
+    Only orders with this fulfillment status: unfulfilled, partially_fulfilled, fulfilled, not_required.
+    """
+    fulfillmentStatus: String
+    groupBy: SalesReportGroupBy!
+
+    """Rows per page, 50 by default and at most 100."""
+    limit: Int
+
+    """
+    Only orders with this payment status: unpaid, partially_paid, authorized, paid, partially_refunded, refunded.
+    """
+    paymentStatus: String
+
+    """
+    Rows to skip. A skip above 10,000 is refused. The report has no cursor.
+    """
+    skip: Int
+
+    """
+    Only lines with exactly this SKU count, under every groupBy. Lines without a SKU cannot be selected.
+    """
+    sku: String
+
+    """
+    Row order for SKU and COMPANY reports, NET_AMOUNT by default. Ignored for MONTH, which is always chronological.
+    """
+    sortBy: SalesReportSort
+
+    """
+    Only orders in this state. Without it every order except canceled ones counts; canceled reports canceled orders only.
+    """
+    state: OrderState
+  ): SalesReport!
 }
 
 enum OrderQueue {
@@ -7133,6 +7193,59 @@ type SalesChannelQueries {
 
   """Every sales channel of the workspace, by key."""
   list: [SalesChannel!]!
+}
+
+type SalesReport {
+  hasMore: Boolean!
+  rows: [SalesReportRow!]!
+
+  """Number of rows in the report, not an amount."""
+  total: Int!
+}
+
+"""
+What a sales report row sums: one SKU (lines without a SKU group by name, key null), one company (orders without a company form one row, key null) or one calendar month of the order's creation in UTC.
+"""
+enum SalesReportGroupBy {
+  COMPANY
+  MONTH
+  SKU
+}
+
+"""
+Order lines summed for one group key in one currency. Amounts are never added across currencies.
+"""
+type SalesReportRow {
+  currency: String!
+
+  """
+  The SKU, the company id or the month (YYYY-MM, UTC). Null for lines without a SKU or orders without a company.
+  """
+  key: String
+
+  """
+  Line name of the most recent order for a SKU, company name for a company, the same as key for a month.
+  """
+  label: String
+
+  """
+  Net sales in minor units: line value excluding VAT, before the order discount and shipping; refunds and returns are not deducted. VAT is recomputed per line, so an order rounded per_rate can differ from its invoice by 1 minor unit per line.
+  """
+  netAmount: Float!
+
+  """Distinct orders contributing to the row."""
+  orderCount: Int!
+
+  """Sum of line quantities."""
+  quantity: Float!
+}
+
+"""
+Order of SKU and COMPANY rows: by net sales or by quantity, largest first. MONTH rows are always chronological.
+"""
+enum SalesReportSort {
+  NET_AMOUNT
+  QUANTITY
 }
 
 input SaveDevDraftInput {
