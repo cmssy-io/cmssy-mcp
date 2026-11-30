@@ -19,7 +19,7 @@ MCP (Model Context Protocol) server for Cmssy CMS. Exposes CMS operations (pages
 
 ## Architecture
 
-`src/` holds 18 files; these carry the shape:
+`src/` holds 20 files; these carry the shape:
 
 - **index.ts** - CLI entrypoint. Reads the env vars `CMSSY_API_TOKEN`, `CMSSY_WORKSPACE_ID` and `CMSSY_API_URL`, lets the flags override them, refuses to start without a token or a workspace id, and wires `CmssyClient` -> `createServer` -> `StdioServerTransport`. It owns no argument parsing: importing this module runs `main()`, so nothing here is unit-testable.
 - **cli-flags.ts** - every argument this binary understands, as pure functions (CMS-1974). `readValueFlags` maps `--token`/`--workspace-id`/`--api-url` onto their fields, `informationalOutput` answers `--version`/`-v` and `--help`/`-h` **before** any credential is read, and `DEFAULT_API_URL` is the one place the fallback API lives. Anything that decides what an argument means belongs here, not in `index.ts`, so it can be tested without starting a server.

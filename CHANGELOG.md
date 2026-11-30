@@ -1,5 +1,15 @@
 # @cmssy/mcp-server
 
+## 0.151.1
+
+- `upload_media` on the local server (CMS-2341) no longer uploads whatever it is
+  pointed at. A `filePath` must have an image, video, audio or document
+  extension of its own; `filename` may rename it but not change its type, so
+  `~/.ssh/id_rsa` renamed `key.png` is refused before it is read. A `url` must
+  be http or https and must not be, or resolve to, a loopback, private,
+  link-local or `*.local`/`*.internal` address; the address is checked when the
+  connection is made, and each redirect (at most 5) is checked again.
+
 ## 0.151.0
 
 - `get_order` (`@cmssy/ai-tools` 0.123.0, CMS-2309) returns `recordedAt` - when

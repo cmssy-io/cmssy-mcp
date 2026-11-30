@@ -58,18 +58,44 @@ describe("resolveUploadSource - filePath", () => {
     expect(result.bytes.toString()).toBe("<svg/>");
   });
 
-  it("honors the filename override for mime inference", async () => {
+  it("lets the filename rename the file, keeping its type", async () => {
     const dir = await mkdtemp(join(tmpdir(), "cmssy-upload-"));
-    const filePath = join(dir, "download.bin");
+    const filePath = join(dir, "IMG_0001.jpg");
     await writeFile(filePath, "data");
 
     const result = await resolveUploadSource({
       filePath,
-      filename: "photo.png",
+      filename: "hero.jpeg",
     });
 
-    expect(result.filename).toBe("photo.png");
-    expect(result.mimeType).toBe("image/png");
+    expect(result.filename).toBe("hero.jpeg");
+    expect(result.mimeType).toBe("image/jpeg");
+  });
+
+  it("refuses a filename that would turn another file into media (CMS-2341)", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "cmssy-upload-"));
+    const filePath = join(dir, "download.bin");
+    await writeFile(filePath, "data");
+
+    await expect(
+      resolveUploadSource({ filePath, filename: "photo.png" }),
+    ).rejects.toThrow("Cannot infer a mime type");
+  });
+
+  it("refuses a filename that changes the media type (CMS-2341)", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "cmssy-upload-"));
+    const filePath = join(dir, "notes.pdf");
+    await writeFile(filePath, "data");
+
+    await expect(
+      resolveUploadSource({ filePath, filename: "notes.png" }),
+    ).rejects.toThrow("changes the type");
+  });
+
+  it("refuses a file without a media extension before reading it (CMS-2341)", async () => {
+    await expect(
+      resolveUploadSource({ filePath: "/nope/.ssh/id_rsa", filename: "key.png" }),
+    ).rejects.toThrow("Cannot infer a mime type");
   });
 
   it("fails loudly on a missing file", async () => {
@@ -124,6 +150,28 @@ describe("resolveUploadSource - url", () => {
     });
 
     expect(result.mimeType).toBe("image/svg+xml");
+  });
+
+  it("refuses a private address without fetching it (CMS-2341)", async () => {
+    const fetchSpy = fetchResponding({ contentType: "image/png" });
+    vi.stubGlobal("fetch", fetchSpy);
+
+    await expect(
+      resolveUploadSource({ url: "http://169.254.169.254/latest/meta-data" }),
+    ).rejects.toThrow("Refusing to fetch");
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("fetches through the guarded dispatcher without following redirects itself (CMS-2341)", async () => {
+    const fetchSpy = fetchResponding({ contentType: "image/png" });
+    vi.stubGlobal("fetch", fetchSpy);
+
+    await resolveUploadSource({ url: "https://example.com/a.png" });
+
+    expect(fetchSpy).toHaveBeenCalledWith(
+      "https://example.com/a.png",
+      expect.objectContaining({ redirect: "manual", dispatcher: expect.anything() }),
+    );
   });
 
   it("fails loudly on a non-2xx response", async () => {
