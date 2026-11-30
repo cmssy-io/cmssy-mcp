@@ -35,8 +35,8 @@ importers:
         version: 4.6.7
     devDependencies:
       '@cmssy/cli':
-        specifier: 19.28.1
-        version: 19.28.1
+        specifier: 19.39.1
+        version: 19.39.1
       '@types/node':
         specifier: ^22.0.0
         version: 22.19.13
@@ -60,18 +60,20 @@ packages:
     peerDependencies:
       zod: ^4
 
-  '@cmssy/cli@19.28.1':
-    resolution: {integrity: sha512-0YFgjLWkqfgFjj1ZICgRWlX1i3nfDYmANZim06WRC+ORjH+n3uBzVRCiiQzWJnU2DSpjZ2JdBXa+grN53yGpjA==}
+  '@cmssy/cli@19.39.1':
+    resolution: {integrity: sha512-Gywq4MIe9IxK+VMy8/c7FzB4qwAiYje+VGtQN+Am3h7Nh0SnNMIxzsnEUZgUXUcGr5b2rjxpVYAZkud77IUTpg==}
+    engines: {node: '>=20'}
     hasBin: true
 
-  '@cmssy/core@19.28.1':
-    resolution: {integrity: sha512-yH8gv3VFj4v/JhiR9LMbzvtOR+ezcKYBLoVvK0aLBXOsiLNEYHm/4ZC4kazk6xZs1eyPp/vR3qzNxJ891syV5Q==}
+  '@cmssy/core@19.39.1':
+    resolution: {integrity: sha512-LHz9fQ+TAHVyyVlWL7DXaUNuMbMTWdwK3YTFp08Rskyp41UweMFFaTUD3ONgc99kXZ8rWz2ix6k0qTw3U7PxwA==}
+    engines: {node: '>=20'}
 
   '@cmssy/types@0.71.0':
     resolution: {integrity: sha512-vkW+mxUl86pC0kSrc2Ve+Mx6ti1rLefswFdDPka5BtvGu3hHsF2IWhCea8zAIfO/RjZFpfKfPEY5Ku2jRtY3sA==}
 
-  '@cmssy/types@0.72.0':
-    resolution: {integrity: sha512-z140dISQ9vhpqphyX+Ge+8LVPLn8Gt+OS5bk7xKCmTMaaQ18gygDQ7mOwzw0x5ArHtDOMKwoevIfwjuoAjo47A==}
+  '@cmssy/types@0.78.0':
+    resolution: {integrity: sha512-f3pIMNkg2MPOVG3us7ca2YNhvVYEdI30ETav4MrlpJvMJ5UNfAh19h2t4NW6fZG317Lc8W4QSaxIqJYTo7JFCQ==}
 
   '@esbuild/aix-ppc64@0.27.3':
     resolution: {integrity: sha512-9fJMTNFTWZMh5qwrBItuziu834eOCUcEqymSH7pY+zoMVEZg3gcPuBNxH1EvfVYe9h0x/Ptw8KBzv7qxb7l8dg==}
@@ -1198,19 +1200,19 @@ snapshots:
       '@cmssy/types': 0.71.0
       zod: 4.6.7
 
-  '@cmssy/cli@19.28.1':
+  '@cmssy/cli@19.39.1':
     dependencies:
-      '@cmssy/core': 19.28.1
+      '@cmssy/core': 19.39.1
       esbuild: 0.27.7
 
-  '@cmssy/core@19.28.1':
+  '@cmssy/core@19.39.1':
     dependencies:
-      '@cmssy/types': 0.72.0
+      '@cmssy/types': 0.78.0
       jose: 6.2.14
 
   '@cmssy/types@0.71.0': {}
 
-  '@cmssy/types@0.72.0': {}
+  '@cmssy/types@0.78.0': {}
 
   '@esbuild/aix-ppc64@0.27.3':
     optional: true
