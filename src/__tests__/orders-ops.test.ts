@@ -23,7 +23,12 @@ import {
   REOPEN_ORDER_MUTATION,
   UPDATE_SHIPMENT_MUTATION,
 } from "../queries.js";
-import { callBound, connectBound, validationRefusal } from "./mcp-harness.js";
+import {
+  callBound,
+  connectBound,
+  validationRefusal,
+  visitorContentJson,
+} from "./mcp-harness.js";
 
 interface Sent {
   document: string;
@@ -973,7 +978,7 @@ describe("sales_report over order.salesReport (CMS-2310)", () => {
     expect(sent[0]!.variables).toMatchObject({ groupBy: "SKU", limit: 50 });
     const text = (result.content as Array<{ type: string; text: string }>)[0]!
       .text;
-    expect(JSON.parse(text)).toMatchObject({
+    expect(visitorContentJson(text)).toMatchObject({
       count: 2,
       total: 7,
       hasMore: true,
