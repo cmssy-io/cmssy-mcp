@@ -1,5 +1,16 @@
 # @cmssy/mcp-server
 
+## 0.152.5
+
+- `get_site_setup` takes `cacheComponents` (CMS-2361). With it, the catch-all
+  pages and their layouts come from `@cmssy/cli` 19.39.2's
+  `next-cache-components` template: no `revalidate`/`dynamicParams`,
+  `await connection()`, `instant = false`, one static param. Next rejects the
+  default template's segment config when `cacheComponents` is on (the
+  create-next-app default), and every route answered 500. The result reports
+  `cacheComponents`, and a step names the tradeoff (per-request render, an
+  unknown path answers 200 with noindex) or tells the agent to pass the flag.
+
 ## 0.152.4
 
 - `upload_media` from a `url` lowercases the remote `content-type` (CMS-2315
