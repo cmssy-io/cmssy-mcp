@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { readFile, realpath, stat } from "node:fs/promises";
 import { basename } from "node:path";
 import type { MediaUploadInput } from "@cmssy/ai-tools";
 import { guardedFetch } from "./upload-fetch.js";
@@ -77,9 +77,28 @@ async function resolveFromFile(
       `The filename "${filename}" changes the type of "${filePath}" - keep its extension`,
     );
   }
+  let target: string;
+  try {
+    target = await realpath(filePath);
+  } catch (err) {
+    throw new Error(
+      `Cannot read file "${filePath}": ${err instanceof Error ? err.message : String(err)}`,
+    );
+  }
+  if (mimeFromFilename(basename(target)) !== mimeType) {
+    throw new Error(
+      `"${filePath}" links to "${target}", which is not a file of the same type`,
+    );
+  }
   let bytes: Buffer;
   try {
-    bytes = await readFile(filePath);
+    const { size } = await stat(target);
+    if (size > MAX_UPLOAD_SIZE) {
+      throw new Error(
+        `it is ${Math.round(size / (1024 * 1024))}MB - the upload limit is ${MAX_UPLOAD_SIZE_MB}MB`,
+      );
+    }
+    bytes = await readFile(target);
   } catch (err) {
     throw new Error(
       `Cannot read file "${filePath}": ${err instanceof Error ? err.message : String(err)}`,

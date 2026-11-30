@@ -2,13 +2,22 @@
 
 ## 0.151.1
 
-- `upload_media` on the local server (CMS-2341) no longer uploads whatever it is
-  pointed at. A `filePath` must have an image, video, audio or document
-  extension of its own; `filename` may rename it but not change its type, so
-  `~/.ssh/id_rsa` renamed `key.png` is refused before it is read. A `url` must
-  be http or https and must not be, or resolve to, a loopback, private,
-  link-local or `*.local`/`*.internal` address; the address is checked when the
-  connection is made, and each redirect (at most 5) is checked again.
+- `upload_media` on the local server (CMS-2341) is narrower about what it
+  uploads. A `filePath` must have an image, video, audio or document extension
+  of its own, and so must the file a link points at; `filename` may rename it
+  but not change its type, so `~/.ssh/id_rsa` renamed `key.png`, or linked as
+  `cat.png`, is refused before it is read. Any media file you can read can
+  still be uploaded, so keep per-call approval on for this tool if your host
+  offers it. A file over 50MB is refused from its size, before it is read.
+- A `url` must be http or https and must not be, or resolve to, a loopback,
+  private, link-local, IPv4-embedding IPv6 (NAT64, 6to4) or
+  `*.local`/`*.internal` address. The address is checked when the connection is
+  made, each redirect (at most 5) is checked again, and the whole download has
+  60 s. A refusal names the address instead of answering `fetch failed`.
+- The URL download connects directly and ignores `HTTP(S)_PROXY` (a proxy would
+  resolve the name itself, out of the guard's reach). On a network that only
+  allows traffic through a proxy, download the file and pass `filePath`.
+- Requires Node 18.17 or later (`undici` 6).
 
 ## 0.151.0
 

@@ -43,14 +43,17 @@ function mappedIPv4(canonical: string): string | null {
   return `${high >> 8}.${high & 255}.${low >> 8}.${low & 255}`;
 }
 
+const EMBEDDED_IPV4_PREFIXES = [/^::[0-9a-f]/, /^64:ff9b:/, /^2002:/];
+
 function isBlockedIPv6(ip: string): boolean {
   const canonical = canonicalIPv6(ip);
   if (canonical === null || canonical === "::" || canonical === "::1") {
     return true;
   }
-  if (/^f[cd]/.test(canonical) || /^fe[89ab]/.test(canonical)) return true;
+  if (/^f[cd]/.test(canonical) || /^fe[89a-f]/.test(canonical)) return true;
   const mapped = mappedIPv4(canonical);
-  return mapped !== null && isBlockedIPv4(mapped);
+  if (mapped !== null) return isBlockedIPv4(mapped);
+  return EMBEDDED_IPV4_PREFIXES.some((prefix) => prefix.test(canonical));
 }
 
 export function isBlockedAddress(address: string): boolean {
@@ -133,28 +136,53 @@ export function guardedLookup(resolve: AddressResolver = resolveAll): LookupFunc
   };
 }
 
+export const UPLOAD_FETCH_TIMEOUT_MS = 60_000;
+
 export type FetchImpl = (
   url: string,
   init: RequestInit & { dispatcher?: Agent },
 ) => Promise<Response>;
 
+export function createGuardedDispatcher(
+  resolve: AddressResolver = resolveAll,
+): Agent {
+  return new Agent({ connect: { lookup: guardedLookup(resolve) } });
+}
+
 let sharedDispatcher: Agent | undefined;
 
-function dispatcher(): Agent {
-  sharedDispatcher ??= new Agent({ connect: { lookup: guardedLookup() } });
+function defaultDispatcher(): Agent {
+  sharedDispatcher ??= createGuardedDispatcher();
   return sharedDispatcher;
+}
+
+function refusalBehind(err: unknown): unknown {
+  let current = err;
+  while (current instanceof Error) {
+    if (current instanceof UploadUrlRefusedError) return current;
+    current = current.cause;
+  }
+  return err;
 }
 
 export async function guardedFetch(
   url: string,
   fetchImpl: FetchImpl = (target, init) => fetch(target, init as RequestInit),
+  dispatcher: Agent = defaultDispatcher(),
 ): Promise<Response> {
   let current = assertFetchableUrl(url).href;
+  const signal = AbortSignal.timeout(UPLOAD_FETCH_TIMEOUT_MS);
   for (let hop = 0; hop <= MAX_UPLOAD_REDIRECTS; hop++) {
-    const response = await fetchImpl(current, {
-      redirect: "manual",
-      dispatcher: dispatcher(),
-    });
+    let response: Response;
+    try {
+      response = await fetchImpl(current, {
+        redirect: "manual",
+        dispatcher,
+        signal,
+      });
+    } catch (err) {
+      throw refusalBehind(err);
+    }
     const location = response.headers.get("location");
     if (response.status < 300 || response.status >= 400 || !location) {
       return response;

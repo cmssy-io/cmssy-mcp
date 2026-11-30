@@ -1,8 +1,13 @@
 import type { LookupAddress } from "node:dns";
+import { createServer } from "node:http";
+import type { AddressInfo, LookupFunction } from "node:net";
+import { Agent } from "undici";
 import { describe, expect, it, vi } from "vitest";
 import {
   MAX_UPLOAD_REDIRECTS,
+  UploadUrlRefusedError,
   assertFetchableUrl,
+  createGuardedDispatcher,
   guardedFetch,
   guardedLookup,
   isBlockedAddress,
@@ -20,6 +25,19 @@ describe("isBlockedAddress (CMS-2341)", () => {
     "100.64.0.1",
     "0.0.0.0",
     "224.0.0.1",
+    "240.0.0.1",
+    "192.0.0.8",
+    "192.0.2.1",
+    "198.51.100.1",
+    "203.0.113.1",
+    "198.18.0.1",
+    "198.19.255.1",
+    "::7f00:1",
+    "::ffff:0:7f00:1",
+    "64:ff9b::c0a8:101",
+    "64:ff9b:1::1",
+    "2002:7f00:1::1",
+    "fec0::1",
     "::1",
     "::",
     "fd00::1",
@@ -34,7 +52,7 @@ describe("isBlockedAddress (CMS-2341)", () => {
     expect(isBlockedAddress(address)).toBe(true);
   });
 
-  it.each(["93.184.216.34", "172.32.0.1", "100.128.0.1", "2606:4700::1", "fec0::1"])(
+  it.each(["93.184.216.34", "172.32.0.1", "100.128.0.1", "198.20.0.1", "2606:4700::1", "::ffff:5db8:d822"])(
     "allows %s",
     (address) => {
       expect(isBlockedAddress(address)).toBe(false);
@@ -50,6 +68,7 @@ describe("assertFetchableUrl (CMS-2341)", () => {
     ["http://app.localhost/a.png", "a local host name"],
     ["http://printer.local/a.png", "a local host name"],
     ["http://metadata.google.internal/a", "a local host name"],
+    ["http://localhost./a.png", "a local host name"],
     ["http://127.0.0.1/a.png", "private"],
     ["http://[::1]/a.png", "private"],
     ["http://10.0.0.5/a.png", "private"],
@@ -166,5 +185,60 @@ describe("guardedFetch (CMS-2341)", () => {
     const fetchImpl = vi.fn(async () => new Response(null, { status: 304 }));
 
     expect((await guardedFetch("https://example.com/a.png", fetchImpl)).status).toBe(304);
+  });
+});
+
+describe("the guarded dispatcher, against a real connection (CMS-2341)", () => {
+  async function localServer() {
+    const hits: string[] = [];
+    const server = createServer((req, res) => {
+      hits.push(req.url ?? "");
+      res.end("png");
+    });
+    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+    const { port } = server.address() as AddressInfo;
+    return { hits, port, close: () => new Promise((done) => server.close(done)) };
+  }
+
+  it("refuses a public-looking name that resolves to loopback, and the server never sees the request", async () => {
+    const { hits, port, close } = await localServer();
+    const dispatcher = createGuardedDispatcher(
+      resolverTo([{ address: "127.0.0.1", family: 4 }]),
+    );
+
+    try {
+      await expect(
+        guardedFetch(`http://uploads.example.com:${port}/a.png`, undefined, dispatcher),
+      ).rejects.toBeInstanceOf(UploadUrlRefusedError);
+      expect(hits).toEqual([]);
+    } finally {
+      await dispatcher.close();
+      await close();
+    }
+  });
+
+  it("reaches the same server through an unguarded agent, so the refusal above is the guard's", async () => {
+    const { hits, port, close } = await localServer();
+    const unguarded = new Agent({
+      connect: {
+        lookup: ((_host, options, callback) =>
+          options.all
+            ? callback(null, [{ address: "127.0.0.1", family: 4 }])
+            : callback(null, "127.0.0.1", 4)) as LookupFunction,
+      },
+    });
+
+    try {
+      const response = await guardedFetch(
+        `http://uploads.example.com:${port}/a.png`,
+        undefined,
+        unguarded,
+      );
+      expect(await response.text()).toBe("png");
+      expect(hits).toEqual(["/a.png"]);
+    } finally {
+      await unguarded.close();
+      await close();
+    }
   });
 });
