@@ -1,9 +1,9 @@
-export const INIT_ASSETS_VERSION = "19.28.1";
+export const INIT_ASSETS_VERSION = "19.39.1";
 
 export const NEXT_INIT_FILES: ReadonlyArray<{ path: string; content: string }> = [
   {
     "path": ".env.example",
-    "content": "# `npx @cmssy/cli@latest link --token cs_...` writes all three into .env.local for you.\n# Your organization slug (Settings -> Headless in the cmssy dashboard)\nCMSSY_ORG_SLUG=\n# Your workspace slug (Settings -> Headless in the cmssy dashboard)\nCMSSY_WORKSPACE_SLUG=\n# Draft/preview secret, generated per workspace (Settings -> Headless)\nCMSSY_DRAFT_SECRET=\n# Signing secret of the content.changed webhook pointed at /api/revalidate (Settings -> Webhooks)\nCMSSY_WEBHOOK_SECRET=\n"
+    "content": "# `npx @cmssy/cli@latest link --token cs_...` writes all three into .env.local for you.\n# Your organization slug (Settings -> Headless in the cmssy dashboard)\nCMSSY_ORG_SLUG=\n# Your workspace slug (Settings -> Headless in the cmssy dashboard)\nCMSSY_WORKSPACE_SLUG=\n# Draft/preview secret, generated per workspace (Settings -> Headless)\nCMSSY_DRAFT_SECRET=\n# Signing secret of the content.changed webhook pointed at /api/revalidate (Settings -> Webhooks)\nCMSSY_WEBHOOK_SECRET=\n# Optional, server-only: a cs_ API token scoped to this workspace (Dashboard -> API Tokens).\n# Server delivery reads send it, so a build is budgeted per workspace, not per IP.\n# Delivery reads need no write permission; `cmssy sync-manifest` reads the same var and needs pages:edit.\nCMSSY_API_TOKEN=\n"
   },
   {
     "path": "app/[[...path]]/layout.tsx",
@@ -12,6 +12,10 @@ export const NEXT_INIT_FILES: ReadonlyArray<{ path: string; content: string }> =
   {
     "path": "app/[[...path]]/page.tsx",
     "content": "import { draftMode } from \"next/headers\";\nimport { createCmssyPage, CmssyLayoutSlot } from \"@cmssy/next/server\";\nimport type { CmssyRegion } from \"@cmssy/next\";\nimport { cmssy, type layout } from \"@/cmssy.config\";\nimport { blocks } from \"@/cmssy/blocks\";\nimport { CmssyEditor } from \"@/cmssy/editor\";\nimport { EditableLayout } from \"@/cmssy/editable-layout\";\nimport { publishedPaths } from \"@/services/pages\";\n\ntype PageProps = {\n  params: Promise<{ path?: string[] }>;\n  searchParams: Promise<Record<string, string | string[] | undefined>>;\n};\n\nexport const revalidate = 3600;\nexport const dynamicParams = true;\n\nconst cache = { revalidate };\n\nexport function generateStaticParams() {\n  return publishedPaths();\n}\n\nconst CmssyPage = createCmssyPage(cmssy, blocks, {\n  editor: CmssyEditor,\n  cache,\n});\n\nexport default async function Page(props: PageProps) {\n  const { path } = await props.params;\n  const { isEnabled: preview } = await draftMode();\n  const slot = (region: CmssyRegion<typeof layout>) => (\n    <CmssyLayoutSlot\n      config={cmssy}\n      blocks={blocks}\n      region={region}\n      path={path ?? []}\n      editMode={false}\n      preview={preview}\n      editable={EditableLayout}\n      cache={cache}\n    />\n  );\n\n  return (\n    <>\n      {slot(\"header\")}\n      <main>\n        <CmssyPage {...props} />\n      </main>\n      {slot(\"footer\")}\n    </>\n  );\n}\n"
+  },
+  {
+    "path": "app/api/cmssy/block-data/route.ts",
+    "content": "import { createCmssyBlockDataRoute } from \"@cmssy/next/server\";\nimport { cmssy } from \"@/cmssy.config\";\nimport { blocks } from \"@/cmssy/blocks\";\n\nexport const POST = createCmssyBlockDataRoute(cmssy, blocks);\n"
   },
   {
     "path": "app/api/draft/route.ts",
@@ -39,7 +43,7 @@ export const NEXT_INIT_FILES: ReadonlyArray<{ path: string; content: string }> =
   },
   {
     "path": "cmssy.config.ts",
-    "content": "import { defineCmssyConfig, defineCmssyLayout } from \"@cmssy/next\";\n\nexport const layout = defineCmssyLayout({\n  regions: [\n    { id: \"header\", label: \"Header\" },\n    { id: \"footer\", label: \"Footer\" },\n  ],\n});\n\nexport const cmssy = defineCmssyConfig({\n  org: process.env.CMSSY_ORG_SLUG,\n  workspaceSlug: process.env.CMSSY_WORKSPACE_SLUG,\n  draftSecret: process.env.CMSSY_DRAFT_SECRET,\n  layout,\n});\n"
+    "content": "import { defineCmssyConfig, defineCmssyLayout } from \"@cmssy/next\";\n\nexport const layout = defineCmssyLayout({\n  regions: [\n    { id: \"header\", label: \"Header\" },\n    { id: \"footer\", label: \"Footer\" },\n  ],\n});\n\nexport const cmssy = defineCmssyConfig({\n  org: process.env.CMSSY_ORG_SLUG,\n  workspaceSlug: process.env.CMSSY_WORKSPACE_SLUG,\n  draftSecret: process.env.CMSSY_DRAFT_SECRET,\n  apiToken: process.env.CMSSY_API_TOKEN,\n  layout,\n});\n"
   },
   {
     "path": "cmssy/blocks.ts",
@@ -63,6 +67,6 @@ export const NEXT_INIT_FILES: ReadonlyArray<{ path: string; content: string }> =
   },
   {
     "path": "services/pages.ts",
-    "content": "import { createCmssyClient, typedOperation } from \"@cmssy/core\";\nimport { cmssy } from \"@/cmssy.config\";\n\ntype PublishedPages = {\n  public?: {\n    page?: { list?: { slug?: string | null; publishedAt?: string | null }[] | null } | null;\n  } | null;\n};\n\nconst PUBLISHED_PAGES = typedOperation<\n  PublishedPages,\n  { workspaceSlug: string }\n>(`query PublishedPages($workspaceSlug: String!) {\n  public {\n    page {\n      list(workspaceSlug: $workspaceSlug) {\n        slug\n        publishedAt\n      }\n    }\n  }\n}`);\n\nconst client = createCmssyClient({\n  apiUrl: cmssy.apiUrl,\n  org: cmssy.org,\n  workspaceSlug: cmssy.workspaceSlug,\n});\n\nexport async function publishedPaths(): Promise<{ path: string[] }[]> {\n  const data = await client.query(\n    PUBLISHED_PAGES,\n    { workspaceSlug: cmssy.workspaceSlug },\n    {\n      public: true,\n      retry: {},\n    },\n  );\n\n  const pages = data?.public?.page?.list ?? [];\n  return pages\n    .filter((page) => page.publishedAt)\n    .map((page) => ({\n      path: (page.slug ?? \"\").split(\"/\").filter(Boolean),\n    }));\n}\n"
+    "content": "import { createCmssyClient, typedOperation } from \"@cmssy/core\";\nimport { cmssy } from \"@/cmssy.config\";\n\ntype PublishedPages = {\n  public?: {\n    page?: { list?: { slug?: string | null; publishedAt?: string | null }[] | null } | null;\n  } | null;\n};\n\nconst PUBLISHED_PAGES = typedOperation<\n  PublishedPages,\n  { workspaceSlug: string }\n>(`query PublishedPages($workspaceSlug: String!) {\n  public {\n    page {\n      list(workspaceSlug: $workspaceSlug) {\n        slug\n        publishedAt\n      }\n    }\n  }\n}`);\n\nconst client = createCmssyClient({\n  apiUrl: cmssy.apiUrl,\n  org: cmssy.org,\n  workspaceSlug: cmssy.workspaceSlug,\n  apiToken: cmssy.apiToken,\n});\n\nexport async function publishedPaths(): Promise<{ path: string[] }[]> {\n  const data = await client.query(\n    PUBLISHED_PAGES,\n    { workspaceSlug: cmssy.workspaceSlug },\n    {\n      public: true,\n      retry: {},\n    },\n  );\n\n  const pages = data?.public?.page?.list ?? [];\n  return pages\n    .filter((page) => page.publishedAt)\n    .map((page) => ({\n      path: (page.slug ?? \"\").split(\"/\").filter(Boolean),\n    }));\n}\n"
   }
 ];

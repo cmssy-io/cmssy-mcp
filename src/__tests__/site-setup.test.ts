@@ -70,6 +70,22 @@ describe("get_site_setup", () => {
     expect(byPath.get("cmssy.config.ts")).toContain('id: "header"');
   });
 
+  it("hands over the block data route the editor calls to run server loaders", async () => {
+    const { client } = recordingClient(() => setupData);
+
+    const { files } = await getSiteSetup(client, { framework: "next" });
+    const route = files.find(
+      (file) => file.path === "app/api/cmssy/block-data/route.ts",
+    );
+
+    expect(route?.content).toContain(
+      'import { createCmssyBlockDataRoute } from "@cmssy/next/server";',
+    );
+    expect(route?.content).toContain(
+      "export const POST = createCmssyBlockDataRoute(cmssy, blocks);",
+    );
+  });
+
   it("pins the SDK packages to the version its files came from", async () => {
     const { client } = recordingClient(() => setupData);
 

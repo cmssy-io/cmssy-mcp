@@ -1,5 +1,15 @@
 # @cmssy/mcp-server
 
+## 0.152.3
+
+- `get_site_setup` hands over `app/api/cmssy/block-data/route.ts` (CMS-2351):
+  the init files are bundled from `@cmssy/cli` 19.39.1, whose Next template
+  mounts `createCmssyBlockDataRoute`, so a block's server loader runs while the
+  cmssy editor edits it. The edit page already resolves the loader data on the
+  first render through `createCmssyEditPage`. The bundle also brings the
+  optional server-only `CMSSY_API_TOKEN` in `cmssy.config.ts`,
+  `services/pages.ts` and `.env.example`; `env` does not fill it.
+
 ## 0.152.2
 
 - Security dependency update (CMS-2346): `@modelcontextprotocol/sdk` ^1.32.2

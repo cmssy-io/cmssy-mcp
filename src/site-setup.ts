@@ -11,7 +11,7 @@ export const SITE_SETUP_INSTRUCTIONS = `cmssy is a headless CMS: the site is you
 
 To build a website or app on cmssy, follow this order. Do not invent the wiring - every file comes from get_site_setup.
 
-1. Call get_site_setup. It returns every file the app needs (catch-all page, editor route, proxy, config, block registry, layout), the npm packages and the env vars with their values.
+1. Call get_site_setup. It returns every file the app needs (catch-all page, editor route, block data route, proxy, config, block registry, layout), the npm packages and the env vars with their values.
 2. Write those files exactly, then design the site's own blocks with defineBlock and register each one in cmssy/blocks.ts. A header, footer or sidebar is a layout block: declare layoutRegions on it (e.g. ["header"]) and render it through the layout regions the files already wire - never as a regular page block.
 3. Deploy the app, then call set_preview_url with its exact deployed origin (e.g. https://my-site.vercel.app). Create a content.changed webhook with create_webhook pointing at <origin>/api/revalidate, set its signing secret as CMSSY_WEBHOOK_SECRET and redeploy - without it a publish reaches the site only after the page cache expires (up to an hour).
 4. The cmssy editor reads your block types when it frames the deployed app. Ask the user to open a page in the cmssy editor once, then call list_block_types: only registered types can be added. New types register at once; a change that removes or reshapes types (such as dropping the sample hero) waits as a proposal - if your types are missing, ask the user to make the proposed manifest active in Settings -> Headless -> Block manifest.
@@ -100,7 +100,7 @@ export function createGetSiteSetupTool(
   return {
     name: "get_site_setup",
     description:
-      "Everything needed to build a website or app on this cmssy workspace, as data: `files` (path and content of the catch-all page, editor route, proxy, config, block registry and header/footer layout regions), `dependencies` (the npm packages with their version), `env` (the variables filled in for this workspace, CMSSY_DRAFT_SECRET included - server-only), the current `previewUrl`, and `steps` in order. " +
+      "Everything needed to build a website or app on this cmssy workspace, as data: `files` (path and content of the catch-all page, editor route, block data route, proxy, config, block registry and header/footer layout regions), `dependencies` (the npm packages with their version), `env` (the variables filled in for this workspace, CMSSY_DRAFT_SECRET included - server-only), the current `previewUrl`, and `steps` in order. " +
       "Read-only: it writes nothing to the workspace or to disk - the caller writes the files. Call it first whenever you build or wire a site, instead of reconstructing the setup from documentation. " +
       "The steps then use set_preview_url, create_webhook, list_block_types, create_page, add_block_to_page and publish_page.",
     inputSchema: getSiteSetupInputSchema,
