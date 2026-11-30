@@ -1,5 +1,13 @@
 # @cmssy/mcp-server
 
+## 0.152.2
+
+- Security dependency update (CMS-2346): `@modelcontextprotocol/sdk` ^1.32.2
+  (task isolation, request size, OAuth credential and transport advisories) and
+  `undici` ~6.29.1 (WebSocket, TLS validation and error-handling DoS
+  advisories). The repository lock also lifts the SDK's own `express`, `hono`,
+  `ajv` chains to patched versions.
+
 ## 0.152.1
 
 - `update_record` labels its result with the model's name instead of the

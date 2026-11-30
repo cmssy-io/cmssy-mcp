@@ -1,2 +1,11 @@
 allowBuilds:
   esbuild: true
+overrides:
+  "proxy-addr@>=2 <2.0.8": "^2.0.8"
+  "@hono/node-server@>=1 <1.19.10": "^1.19.19"
+  "body-parser@>=2 <2.4.0": "^2.4.0"
+  "express-rate-limit@>=8 <8.2.2": "^8.7.5"
+  "fast-uri@>=3 <3.1.7": "^3.1.9"
+  "hono@>=4 <4.12.25": "^4.13.23"
+  "ip-address@>=10 <10.3.1": "^10.7.7"
+  "path-to-regexp@>=8 <8.4.0": "^8.4.2"
