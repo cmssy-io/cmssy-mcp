@@ -1,6 +1,6 @@
 {
   "name": "@cmssy/mcp-server",
-  "version": "0.151.0",
+  "version": "0.151.1",
   "description": "MCP server for Cmssy - hosted headless CMS with native commerce, run by your AI agent",
   "mcpName": "io.github.cmssy-io/cmssy-mcp",
   "homepage": "https://cmssy.com",
@@ -43,6 +43,7 @@
     "@cmssy/ai-tools": "0.123.0",
     "@cmssy/types": "0.71.0",
     "@modelcontextprotocol/sdk": "^1.29.0",
+    "undici": "~6.27.0",
     "zod": "^4.3.6"
   },
   "devDependencies": {
@@ -54,7 +55,7 @@
     "vitest": "^3.2.0"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=18.17"
   },
   "files": [
     "dist"

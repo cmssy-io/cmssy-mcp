@@ -1,6 +1,7 @@
-import { readFile } from "node:fs/promises";
+import { readFile, realpath, stat } from "node:fs/promises";
 import { basename } from "node:path";
 import type { MediaUploadInput } from "@cmssy/ai-tools";
+import { guardedFetch } from "./upload-fetch.js";
 
 // Client-side mirror of the backend cap (apps/backend/src/lib/media-mime-types.ts)
 // so oversize sources fail with a friendly error before any network call.
@@ -64,22 +65,46 @@ async function resolveFromFile(
   filePath: string,
   filenameOverride?: string,
 ): Promise<ResolvedUpload> {
+  const mimeType = mimeFromFilename(basename(filePath));
+  if (!mimeType) {
+    throw new Error(
+      `Cannot infer a mime type for "${filePath}" - only image, video, audio and document files with a known extension can be uploaded`,
+    );
+  }
+  const filename = filenameOverride ?? basename(filePath);
+  if (mimeFromFilename(filename) !== mimeType) {
+    throw new Error(
+      `The filename "${filename}" changes the type of "${filePath}" - keep its extension`,
+    );
+  }
+  let target: string;
+  try {
+    target = await realpath(filePath);
+  } catch (err) {
+    throw new Error(
+      `Cannot read file "${filePath}": ${err instanceof Error ? err.message : String(err)}`,
+    );
+  }
+  if (mimeFromFilename(basename(target)) !== mimeType) {
+    throw new Error(
+      `"${filePath}" links to "${target}", which is not a file of the same type`,
+    );
+  }
   let bytes: Buffer;
   try {
-    bytes = await readFile(filePath);
+    const { size } = await stat(target);
+    if (size > MAX_UPLOAD_SIZE) {
+      throw new Error(
+        `it is ${Math.round(size / (1024 * 1024))}MB - the upload limit is ${MAX_UPLOAD_SIZE_MB}MB`,
+      );
+    }
+    bytes = await readFile(target);
   } catch (err) {
     throw new Error(
       `Cannot read file "${filePath}": ${err instanceof Error ? err.message : String(err)}`,
     );
   }
   assertSize(bytes, `File "${filePath}"`);
-  const filename = filenameOverride ?? basename(filePath);
-  const mimeType = mimeFromFilename(filename);
-  if (!mimeType) {
-    throw new Error(
-      `Cannot infer a mime type for "${filename}" - pass a filename with a known extension`,
-    );
-  }
   return { bytes, filename, mimeType };
 }
 
@@ -147,7 +172,7 @@ export interface UploadSourcePolicy {
 
 export const LOCAL_UPLOAD_POLICY: UploadSourcePolicy = {
   allowFilePath: true,
-  fetchUrl: (url) => fetch(url),
+  fetchUrl: (url) => guardedFetch(url),
 };
 
 export async function resolveUploadSource(

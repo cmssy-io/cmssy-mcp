@@ -1,12 +1,20 @@
-import { mkdtemp, writeFile } from "node:fs/promises";
+import { mkdtemp, symlink, truncate, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+
+const { readFileSpy } = vi.hoisted(() => ({ readFileSpy: vi.fn() }));
+vi.mock("node:fs/promises", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:fs/promises")>();
+  readFileSpy.mockImplementation(actual.readFile);
+  return { ...actual, readFile: readFileSpy };
+});
 import {
   mediaTypeFromMime,
   mimeFromFilename,
   resolveUploadSource,
 } from "../media-upload.js";
+import { UploadUrlRefusedError } from "../upload-fetch.js";
 
 function fetchResponding(init: {
   ok?: boolean;
@@ -58,18 +66,77 @@ describe("resolveUploadSource - filePath", () => {
     expect(result.bytes.toString()).toBe("<svg/>");
   });
 
-  it("honors the filename override for mime inference", async () => {
+  it("lets the filename rename the file, keeping its type", async () => {
     const dir = await mkdtemp(join(tmpdir(), "cmssy-upload-"));
-    const filePath = join(dir, "download.bin");
+    const filePath = join(dir, "IMG_0001.jpg");
     await writeFile(filePath, "data");
 
     const result = await resolveUploadSource({
       filePath,
-      filename: "photo.png",
+      filename: "hero.jpeg",
     });
 
-    expect(result.filename).toBe("photo.png");
-    expect(result.mimeType).toBe("image/png");
+    expect(result.filename).toBe("hero.jpeg");
+    expect(result.mimeType).toBe("image/jpeg");
+  });
+
+  it("refuses a filename that would turn another file into media (CMS-2341)", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "cmssy-upload-"));
+    const filePath = join(dir, "download.bin");
+    await writeFile(filePath, "data");
+
+    await expect(
+      resolveUploadSource({ filePath, filename: "photo.png" }),
+    ).rejects.toThrow("Cannot infer a mime type");
+  });
+
+  it("refuses a filename that changes the media type (CMS-2341)", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "cmssy-upload-"));
+    const filePath = join(dir, "notes.pdf");
+    await writeFile(filePath, "data");
+
+    await expect(
+      resolveUploadSource({ filePath, filename: "notes.png" }),
+    ).rejects.toThrow("changes the type");
+  });
+
+  it("refuses a media-named link to a file of another type (CMS-2341)", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "cmssy-upload-"));
+    await writeFile(join(dir, "id_rsa"), "-----BEGIN OPENSSH PRIVATE KEY-----");
+    await symlink(join(dir, "id_rsa"), join(dir, "cat.png"));
+
+    await expect(
+      resolveUploadSource({ filePath: join(dir, "cat.png") }),
+    ).rejects.toThrow("not a file of the same type");
+  });
+
+  it("follows a link to a file of the same type", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "cmssy-upload-"));
+    await writeFile(join(dir, "original.png"), "png-bytes");
+    await symlink(join(dir, "original.png"), join(dir, "alias.png"));
+
+    const result = await resolveUploadSource({ filePath: join(dir, "alias.png") });
+
+    expect(result.bytes.toString()).toBe("png-bytes");
+  });
+
+  it("refuses an oversize file from its size, before reading it", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "cmssy-upload-"));
+    const filePath = join(dir, "huge.mov");
+    await writeFile(filePath, "");
+    await truncate(filePath, 50 * 1024 * 1024 + 1);
+    readFileSpy.mockClear();
+
+    await expect(resolveUploadSource({ filePath })).rejects.toThrow(
+      "the upload limit is 50MB",
+    );
+    expect(readFileSpy).not.toHaveBeenCalled();
+  });
+
+  it("refuses a file without a media extension before reading it (CMS-2341)", async () => {
+    await expect(
+      resolveUploadSource({ filePath: "/nope/.ssh/id_rsa", filename: "key.png" }),
+    ).rejects.toThrow("Cannot infer a mime type");
   });
 
   it("fails loudly on a missing file", async () => {
@@ -124,6 +191,53 @@ describe("resolveUploadSource - url", () => {
     });
 
     expect(result.mimeType).toBe("image/svg+xml");
+  });
+
+  it("refuses a private address without fetching it (CMS-2341)", async () => {
+    const fetchSpy = fetchResponding({ contentType: "image/png" });
+    vi.stubGlobal("fetch", fetchSpy);
+
+    await expect(
+      resolveUploadSource({ url: "http://169.254.169.254/latest/meta-data" }),
+    ).rejects.toThrow("Refusing to fetch");
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("names the refusal when the connection is refused for its resolved address (CMS-2341)", async () => {
+    const refusal = new UploadUrlRefusedError("uploads.example.com", "it resolves to 10.0.0.1");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockRejectedValue(new TypeError("fetch failed", { cause: refusal })),
+    );
+
+    await expect(
+      resolveUploadSource({ url: "https://uploads.example.com/a.png" }),
+    ).rejects.toBe(refusal);
+  });
+
+  it("passes other network errors on as they are", async () => {
+    const failure = new TypeError("fetch failed", { cause: new Error("ECONNRESET") });
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(failure));
+
+    await expect(
+      resolveUploadSource({ url: "https://example.com/a.png" }),
+    ).rejects.toBe(failure);
+  });
+
+  it("fetches through the guarded dispatcher without following redirects itself (CMS-2341)", async () => {
+    const fetchSpy = fetchResponding({ contentType: "image/png" });
+    vi.stubGlobal("fetch", fetchSpy);
+
+    await resolveUploadSource({ url: "https://example.com/a.png" });
+
+    expect(fetchSpy).toHaveBeenCalledWith(
+      "https://example.com/a.png",
+      expect.objectContaining({
+        redirect: "manual",
+        dispatcher: expect.anything(),
+        signal: expect.any(AbortSignal),
+      }),
+    );
   });
 
   it("fails loudly on a non-2xx response", async () => {
