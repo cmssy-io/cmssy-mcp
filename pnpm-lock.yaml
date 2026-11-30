@@ -35,8 +35,8 @@ importers:
         version: 4.6.7
     devDependencies:
       '@cmssy/cli':
-        specifier: 19.39.1
-        version: 19.39.1
+        specifier: 19.39.2
+        version: 19.39.2
       '@types/node':
         specifier: ^22.0.0
         version: 22.19.13
@@ -60,13 +60,13 @@ packages:
     peerDependencies:
       zod: ^4
 
-  '@cmssy/cli@19.39.1':
-    resolution: {integrity: sha512-Gywq4MIe9IxK+VMy8/c7FzB4qwAiYje+VGtQN+Am3h7Nh0SnNMIxzsnEUZgUXUcGr5b2rjxpVYAZkud77IUTpg==}
+  '@cmssy/cli@19.39.2':
+    resolution: {integrity: sha512-PMFthRI8j8eknzsml+ozYD9E7Kf2/PMrgAjABQIYnV0VG4iaGtX1WxyFGAFFSaIxZjWs3L8lGzM6Iu7v6d8sHg==}
     engines: {node: '>=20'}
     hasBin: true
 
-  '@cmssy/core@19.39.1':
-    resolution: {integrity: sha512-LHz9fQ+TAHVyyVlWL7DXaUNuMbMTWdwK3YTFp08Rskyp41UweMFFaTUD3ONgc99kXZ8rWz2ix6k0qTw3U7PxwA==}
+  '@cmssy/core@19.39.2':
+    resolution: {integrity: sha512-tNEr5gVEDDrB27WmTQIQXoD38PRsIBHqF9gxDInocWqjytqWFXFNzptXKWkxekTBbu6oahw39+ofYKAnUdr/rw==}
     engines: {node: '>=20'}
 
   '@cmssy/types@0.71.0':
@@ -1200,12 +1200,12 @@ snapshots:
       '@cmssy/types': 0.71.0
       zod: 4.6.7
 
-  '@cmssy/cli@19.39.1':
+  '@cmssy/cli@19.39.2':
     dependencies:
-      '@cmssy/core': 19.39.1
+      '@cmssy/core': 19.39.2
       esbuild: 0.27.7
 
-  '@cmssy/core@19.39.1':
+  '@cmssy/core@19.39.2':
     dependencies:
       '@cmssy/types': 0.78.0
       jose: 6.2.14
