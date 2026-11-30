@@ -3,6 +3,7 @@ import type { AiTool } from "@cmssy/ai-tools";
 import type { CmssyApi } from "./graphql-client.js";
 import {
   INIT_ASSETS_VERSION,
+  NEXT_CACHE_COMPONENTS_FILES,
   NEXT_INIT_FILES,
 } from "./init-assets.generated.js";
 import { SITE_SETUP_QUERY, UPDATE_PREVIEW_URL_MUTATION } from "./queries.js";
@@ -11,7 +12,7 @@ export const SITE_SETUP_INSTRUCTIONS = `cmssy is a headless CMS: the site is you
 
 To build a website or app on cmssy, follow this order. Do not invent the wiring - every file comes from get_site_setup.
 
-1. Call get_site_setup. It returns every file the app needs (catch-all page, editor route, block data route, proxy, config, block registry, layout), the npm packages and the env vars with their values.
+1. Call get_site_setup. It returns every file the app needs (catch-all page, editor route, block data route, proxy, config, block registry, layout), the npm packages and the env vars with their values. When next.config sets cacheComponents: true (the create-next-app default), call it with cacheComponents: true.
 2. Write those files exactly, then design the site's own blocks with defineBlock and register each one in cmssy/blocks.ts. A header, footer or sidebar is a layout block: declare layoutRegions on it (e.g. ["header"]) and render it through the layout regions the files already wire - never as a regular page block.
 3. Deploy the app, then call set_preview_url with its exact deployed origin (e.g. https://my-site.vercel.app). Create a content.changed webhook with create_webhook pointing at <origin>/api/revalidate, set its signing secret as CMSSY_WEBHOOK_SECRET and redeploy - without it a publish reaches the site only after the page cache expires (up to an hour).
 4. The cmssy editor reads your block types when it frames the deployed app. Ask the user to open a page in the cmssy editor once, then call list_block_types: only registered types can be added. New types register at once; a change that removes or reshapes types (such as dropping the sample hero) waits as a proposal - if your types are missing, ask the user to make the proposed manifest active in Settings -> Headless -> Block manifest.
@@ -27,6 +28,12 @@ export const getSiteSetupInputSchema = z.object({
     .describe(
       "The app framework. Only Next.js (App Router) is supported here.",
     ),
+  cacheComponents: z
+    .boolean()
+    .optional()
+    .describe(
+      "true when next.config sets cacheComponents: true (the create-next-app default). The catch-all pages and their layouts then render per request: Next rejects their revalidate and dynamicParams with cacheComponents on, and every route answers 500.",
+    ),
 });
 
 export type GetSiteSetupInput = z.infer<typeof getSiteSetupInputSchema>;
@@ -38,6 +45,7 @@ export interface SiteSetupFile {
 
 export interface SiteSetupResult {
   framework: "next";
+  cacheComponents: boolean;
   sdkVersion: string;
   dependencies: string[];
   env: Record<string, string>;
@@ -54,9 +62,24 @@ interface SiteSetupData {
   siteConfig: { get: { previewUrl: string | null } | null };
 }
 
-export function siteSetupSteps(): string[] {
+export function siteSetupFiles(cacheComponents: boolean): SiteSetupFile[] {
+  const variants = new Map(
+    cacheComponents
+      ? NEXT_CACHE_COMPONENTS_FILES.map(({ path, content }) => [path, content])
+      : [],
+  );
+  return NEXT_INIT_FILES.map(({ path, content }) => ({
+    path,
+    content: variants.get(path) ?? content,
+  }));
+}
+
+export function siteSetupSteps(cacheComponents: boolean): string[] {
   return [
     "Start from a Next.js App Router project. Delete app/page.tsx: it would shadow the cmssy page for /.",
+    cacheComponents
+      ? "These files are for cacheComponents: true. Pages render per request, the cmssy reads stay cached for an hour and the revalidate webhook still expires them; an unknown path answers 200 with a noindex meta instead of 404. For ISR and a real 404, set cacheComponents: false in next.config and call get_site_setup without cacheComponents."
+      : "These files are for Next without cacheComponents (ISR, an unknown path answers 404). If next.config sets cacheComponents: true (the create-next-app default), call get_site_setup with cacheComponents: true instead - with these files every route answers 500.",
     "The cmssy layouts (app/[[...path]]/layout.tsx and app/cmssy-edit/[[...path]]/layout.tsx) render <html> and <body>. Move the global CSS import and the metadata export from app/layout.tsx into both of them, then delete app/layout.tsx.",
     "Write every file in `files` at its path from the project root. When the app lives in src/app, put them under src/ instead (src/proxy.ts, src/cmssy.config.ts, src/cmssy/...) - proxy.ts must sit next to the app directory or Next never runs it.",
     `Add ${NEXT_DEPENDENCIES.map((name) => `${name}@^${INIT_ASSETS_VERSION}`).join(", ")} to dependencies. If a pnpm install then fails with ERR_PNPM_IGNORED_BUILDS, list each package it names under allowBuilds in pnpm-workspace.yaml (allowBuilds:\n  <package>: true).`,
@@ -71,14 +94,17 @@ export function siteSetupSteps(): string[] {
 
 export async function getSiteSetup(
   client: CmssyApi,
-  _input: GetSiteSetupInput,
+  input: GetSiteSetupInput,
 ): Promise<SiteSetupResult> {
   const data = await client.query<SiteSetupData>(SITE_SETUP_QUERY);
   const workspace = data.workspace.current;
   if (!workspace?.organization) throw new Error("Workspace not found");
 
+  const cacheComponents = input.cacheComponents === true;
+
   return {
     framework: "next",
+    cacheComponents,
     sdkVersion: INIT_ASSETS_VERSION,
     dependencies: NEXT_DEPENDENCIES.map(
       (name) => `${name}@^${INIT_ASSETS_VERSION}`,
@@ -88,9 +114,9 @@ export async function getSiteSetup(
       CMSSY_WORKSPACE_SLUG: workspace.slug,
       CMSSY_DRAFT_SECRET: data.workspace.draftSecret,
     },
-    files: NEXT_INIT_FILES.map(({ path, content }) => ({ path, content })),
+    files: siteSetupFiles(cacheComponents),
     previewUrl: data.siteConfig.get?.previewUrl ?? null,
-    steps: siteSetupSteps(),
+    steps: siteSetupSteps(cacheComponents),
   };
 }
 
@@ -101,6 +127,7 @@ export function createGetSiteSetupTool(
     name: "get_site_setup",
     description:
       "Everything needed to build a website or app on this cmssy workspace, as data: `files` (path and content of the catch-all page, editor route, block data route, proxy, config, block registry and header/footer layout regions), `dependencies` (the npm packages with their version), `env` (the variables filled in for this workspace, CMSSY_DRAFT_SECRET included - server-only), the current `previewUrl`, and `steps` in order. " +
+      "Pass cacheComponents: true when next.config sets cacheComponents: true (the create-next-app default): the catch-all pages and layouts then come in their request-time variant. " +
       "Read-only: it writes nothing to the workspace or to disk - the caller writes the files. Call it first whenever you build or wire a site, instead of reconstructing the setup from documentation. " +
       "The steps then use set_preview_url, create_webhook, list_block_types, create_page, add_block_to_page and publish_page.",
     inputSchema: getSiteSetupInputSchema,

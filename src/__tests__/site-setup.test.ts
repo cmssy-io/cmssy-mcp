@@ -6,6 +6,7 @@ import type { CmssyApi, CmssyClient } from "../graphql-client.js";
 import { createServer } from "../server.js";
 import {
   INIT_ASSETS_VERSION,
+  NEXT_CACHE_COMPONENTS_FILES,
   NEXT_INIT_FILES,
 } from "../init-assets.generated.js";
 import {
@@ -98,6 +99,57 @@ describe("get_site_setup", () => {
     ]);
   });
 
+  it("hands over the ISR catch-all when cacheComponents is off", async () => {
+    const { client } = recordingClient(() => setupData);
+
+    const setup = await getSiteSetup(client, { framework: "next" });
+    const page = setup.files.find(
+      (file) => file.path === "app/[[...path]]/page.tsx",
+    );
+
+    expect(setup.cacheComponents).toBe(false);
+    expect(page?.content).toContain("export const revalidate = 3600;");
+    expect(setup.steps.join("\n")).toContain("cacheComponents: true");
+  });
+
+  it("swaps in the request-time catch-alls and layouts for cacheComponents", async () => {
+    const { client } = recordingClient(() => setupData);
+
+    const plain = await getSiteSetup(client, { framework: "next" });
+    const setup = await getSiteSetup(client, {
+      framework: "next",
+      cacheComponents: true,
+    });
+    const byPath = new Map(
+      setup.files.map((file) => [file.path, file.content]),
+    );
+    const variants = [
+      "app/[[...path]]/layout.tsx",
+      "app/[[...path]]/page.tsx",
+      "app/cmssy-edit/[[...path]]/layout.tsx",
+      "app/cmssy-edit/[[...path]]/page.tsx",
+    ];
+
+    expect(setup.cacheComponents).toBe(true);
+    expect(setup.files.map((file) => file.path)).toStrictEqual(
+      plain.files.map((file) => file.path),
+    );
+    for (const path of variants) {
+      const content = byPath.get(path) ?? "";
+      expect(content).toContain("await connection();");
+      expect(content).toContain("export const instant = false;");
+      expect(content).not.toMatch(
+        /export const (revalidate|dynamicParams|dynamic) =/,
+      );
+    }
+    expect(byPath.get("app/[[...path]]/page.tsx")).toContain(
+      "return [{ path: [] }];",
+    );
+    expect(byPath.get("proxy.ts")).toBe(
+      plain.files.find((file) => file.path === "proxy.ts")?.content,
+    );
+  });
+
   it("refuses when the workspace cannot be read", async () => {
     const { client } = recordingClient(() => ({
       ...setupData,
@@ -111,10 +163,10 @@ describe("get_site_setup", () => {
 });
 
 describe("bundled init files", () => {
-  it("match the installed @cmssy/cli templates byte for byte", () => {
-    const root = join(process.cwd(), "node_modules/@cmssy/cli");
-    const assets = join(root, "assets/init/next");
-    const installed = filesUnder(assets)
+  const root = join(process.cwd(), "node_modules/@cmssy/cli");
+  const installed = (name: string) => {
+    const assets = join(root, "assets/init", name);
+    return filesUnder(assets)
       .map((abs) => {
         const rel = relative(assets, abs).split("\\").join("/");
         return {
@@ -123,12 +175,27 @@ describe("bundled init files", () => {
         };
       })
       .sort((a, b) => a.path.localeCompare(b.path));
+  };
+
+  it("match the installed @cmssy/cli templates byte for byte", () => {
     const version = JSON.parse(
       readFileSync(join(root, "package.json"), "utf8"),
     ).version;
 
     expect(INIT_ASSETS_VERSION).toBe(version);
-    expect(NEXT_INIT_FILES).toStrictEqual(installed);
+    expect(NEXT_INIT_FILES).toStrictEqual(installed("next"));
+    expect(NEXT_CACHE_COMPONENTS_FILES).toStrictEqual(
+      installed("next-cache-components"),
+    );
+  });
+
+  it("vary only files the default template has", () => {
+    const paths = new Set(NEXT_INIT_FILES.map((file) => file.path));
+
+    expect(NEXT_CACHE_COMPONENTS_FILES.length).toBeGreaterThan(0);
+    for (const file of NEXT_CACHE_COMPONENTS_FILES) {
+      expect(paths.has(file.path)).toBe(true);
+    }
   });
 });
 
@@ -181,6 +248,31 @@ describe("hosted get_site_setup", () => {
     expect(resolveWorkspace).toHaveBeenCalledWith("cmssy/builders-test");
     const text = (result as { content: { text: string }[] }).content[0]!.text;
     expect(JSON.parse(text).env.CMSSY_WORKSPACE_SLUG).toBe("builders-test");
+  });
+
+  it("passes cacheComponents through to the files it hands over", async () => {
+    const { client: workspaceClient } = recordingClient(() => setupData);
+    const client = await connectServer(
+      createHostedServer({
+        listWorkspaces: vi.fn(async () => []),
+        resolveWorkspace: vi.fn(async () => ({ client: workspaceClient })),
+        fetchUrl: vi.fn(),
+      }),
+    );
+
+    const result = await client.callTool({
+      name: "get_site_setup",
+      arguments: { workspace: "cmssy/builders-test", cacheComponents: true },
+    });
+
+    expect(result.isError).toBeFalsy();
+    const text = (result as { content: { text: string }[] }).content[0]!.text;
+    const setup = JSON.parse(text);
+    expect(setup.cacheComponents).toBe(true);
+    const page = setup.files.find(
+      (file: { path: string }) => file.path === "app/[[...path]]/page.tsx",
+    );
+    expect(page.content).toContain("await connection();");
   });
 
   it("writes set_preview_url to the workspace the call names", async () => {

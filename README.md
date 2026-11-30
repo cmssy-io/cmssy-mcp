@@ -127,7 +127,7 @@ already returned a compact ack and don't take `response`.
 
 ## Building a site
 
-On connect the server sends instructions that send an agent (v0, Lovable, Bolt, Claude) to `get_site_setup` first. It returns the files `cmssy init` writes for Next.js - catch-all page, editor route, block data route, proxy, config, block registry, header/footer regions - with the workspace's env vars filled in. The agent then deploys, calls `set_preview_url`, creates the `content.changed` webhook for `/api/revalidate`, has the user open the editor once so the block types register, creates the pages with header and footer in their layout regions, and publishes them.
+On connect the server sends instructions that send an agent (v0, Lovable, Bolt, Claude) to `get_site_setup` first. It returns the files `cmssy init` writes for Next.js - catch-all page, editor route, block data route, proxy, config, block registry, header/footer regions - with the workspace's env vars filled in. When `next.config` sets `cacheComponents: true` (the create-next-app default), the agent passes `cacheComponents: true` and gets the request-time variant of the catch-all pages and layouts. The agent then deploys, calls `set_preview_url`, creates the `content.changed` webhook for `/api/revalidate`, has the user open the editor once so the block types register, creates the pages with header and footer in their layout regions, and publishes them.
 
 ## Available Tools
 
