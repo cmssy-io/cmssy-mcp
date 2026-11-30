@@ -180,6 +180,32 @@ describe("resolveUploadSource - url", () => {
     expect(result.mimeType).toBe("image/svg+xml");
   });
 
+  it("lowercases the content-type header, which the backend accepts only in lowercase", async () => {
+    vi.stubGlobal(
+      "fetch",
+      fetchResponding({ contentType: "Image/JPEG; charset=binary" }),
+    );
+
+    const result = await resolveUploadSource({
+      url: "https://example.com/photo.jpg",
+    });
+
+    expect(result.mimeType).toBe("image/jpeg");
+  });
+
+  it("falls back to extension inference on an upper-case octet-stream", async () => {
+    vi.stubGlobal(
+      "fetch",
+      fetchResponding({ contentType: "Application/Octet-Stream" }),
+    );
+
+    const result = await resolveUploadSource({
+      url: "https://example.com/logo.svg",
+    });
+
+    expect(result.mimeType).toBe("image/svg+xml");
+  });
+
   it("falls back to extension inference on octet-stream", async () => {
     vi.stubGlobal(
       "fetch",

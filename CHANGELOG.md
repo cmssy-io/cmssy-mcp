@@ -1,5 +1,11 @@
 # @cmssy/mcp-server
 
+## 0.152.4
+
+- `upload_media` from a `url` lowercases the remote `content-type` (CMS-2315
+  follow-up). The backend accepts only a bare lowercase media type, so a server
+  answering `image/JPEG` made the upload fail.
+
 ## 0.152.3
 
 - `get_site_setup` hands over `app/api/cmssy/block-data/route.ts` (CMS-2351):

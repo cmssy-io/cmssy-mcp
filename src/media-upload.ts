@@ -150,7 +150,8 @@ async function resolveFromUrl(
   const headerMime = response.headers
     .get("content-type")
     ?.split(";")[0]
-    ?.trim();
+    ?.trim()
+    .toLowerCase();
   const mimeType =
     headerMime && headerMime !== "application/octet-stream"
       ? headerMime
