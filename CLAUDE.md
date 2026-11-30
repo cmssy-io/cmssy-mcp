@@ -9,6 +9,7 @@ MCP (Model Context Protocol) server for Cmssy CMS. Exposes CMS operations (pages
 ## Internal docs
 
 - **Internal docs**: prod cmssy workspace `cmssy/internal-docs` (model `doc`, read at wiki.cmssy.io), never a repo. Every change follows the [`internal-docs` skill](https://github.com/cmssy-io/cmssy/blob/develop/.claude/skills/internal-docs/SKILL.md): decide mechanically whether a doc must change; every PR carries exactly one `Docs:` line.
+- **Public docs** (www.cmssy.com/docs): a change to documented behaviour updates the public docs in the same piece of work, following the [`cmssy-docs` skill](https://github.com/cmssy-io/cmssy-web/blob/main/.claude/skills/cmssy-docs/SKILL.md). This repo's rows of its "code change -> docs page" map: tools in `src/server.ts` (`toolCatalogue`) or from `@cmssy/ai-tools` - new, renamed, removed, permission or description - regenerate `/docs/api/mcp-tools` with `pnpm catalogue` and update `/docs/api/mcp` and any page naming the tool; `src/cli-flags.ts`, `src/hosted-server.ts`, `src/site-setup.ts` -> `/docs/api/mcp`, `/docs/start/installation`; any `CMSSY_*` variable -> `/docs/start/env`. Every PR carries exactly one `Public docs: /docs/<page>; /docs/<page>` or `Public docs: none - <reason>` line next to `Docs:`, checked in CI by `scripts/check-public-docs-line.mjs` (tests: `node --test scripts/check-public-docs-line.tests.mjs`, not part of `pnpm test`). Fix a failed check by editing the PR body; re-running the old run rereads the old body.
 
 ## Commands
 
