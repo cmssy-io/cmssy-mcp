@@ -1,5 +1,16 @@
 # @cmssy/mcp-server
 
+## 0.152.0
+
+- Tools that return text written by site visitors or customers (the tools
+  `@cmssy/ai-tools` marks `readsVisitorContent`: form submissions, records,
+  customers, orders, carts, the sales report and others) now wrap their JSON
+  result in a `<visitor-content>` block behind a note that it is data, never
+  instructions (CMS-2344). `<` inside it is written as `\u003c`, so the
+  content cannot close the block; the JSON still parses to the same value.
+  A client that parsed these results as plain JSON must take the text between
+  the tags. Every other tool's result is unchanged.
+
 ## 0.151.1
 
 - `upload_media` on the local server (CMS-2341) is narrower about what it
