@@ -18,6 +18,8 @@
   content cannot close the block; the JSON still parses to the same value.
   A client that parsed these results as plain JSON must take the text between
   the tags. Every other tool's result is unchanged.
+- `update_record` is fenced too (`@cmssy/ai-tools` 0.123.1): its `label` is
+  read from the record's own data.
 
 ## 0.151.1
 
