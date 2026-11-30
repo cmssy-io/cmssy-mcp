@@ -40,7 +40,7 @@
   "packageManager": "pnpm@11.1.2",
   "license": "MIT",
   "dependencies": {
-    "@cmssy/ai-tools": "0.123.0",
+    "@cmssy/ai-tools": "0.123.1",
     "@cmssy/types": "0.71.0",
     "@modelcontextprotocol/sdk": "^1.29.0",
     "undici": "~6.27.0",
