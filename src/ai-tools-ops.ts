@@ -1064,14 +1064,9 @@ export function createMcpWorkspaceOps(
           if (!res.record.setPublished) return null;
           currentUrl = res.record.setPublished.publicUrl ?? null;
         }
-        const display = model?.displayField;
-        const label =
-          display && typeof currentData[display] === "string"
-            ? (currentData[display] as string)
-            : (model?.name ?? "Record");
         return {
           id: recordId,
-          label,
+          label: model?.name ?? "Record",
           modelName: model?.name ?? "Record",
           modelId: rec.modelId,
           url: currentUrl,

@@ -1,5 +1,13 @@
 # @cmssy/mcp-server
 
+## 0.152.1
+
+- `update_record` labels its result with the model's name instead of the
+  record's display field (CMS-2344). The display field is record data a site
+  visitor may have written, and this tool's result is not fenced; Spotlight
+  drops the label the same way. `@cmssy/ai-tools` 0.123.2 takes back the
+  0.123.1 flag that would have fenced it.
+
 ## 0.152.0
 
 - Tools that return text written by site visitors or customers (the tools
@@ -10,8 +18,6 @@
   content cannot close the block; the JSON still parses to the same value.
   A client that parsed these results as plain JSON must take the text between
   the tags. Every other tool's result is unchanged.
-- `update_record` is fenced too (`@cmssy/ai-tools` 0.123.1): its `label` is
-  read from the record's own data.
 
 ## 0.151.1
 
