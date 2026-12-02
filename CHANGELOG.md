@@ -1,5 +1,12 @@
 # @cmssy/mcp-server
 
+## 0.152.6
+
+- `@cmssy/ai-tools` 0.123.3 (CMS-2381): the block write tools say an image's
+  per-use alt is `altText`; an `alt` other than the one a read returns is not
+  saved and draws a block warning. The blockWarnings sentence no longer calls
+  every warning a manifest violation.
+
 ## 0.152.5
 
 - `get_site_setup` takes `cacheComponents` (CMS-2361). With it, the catch-all

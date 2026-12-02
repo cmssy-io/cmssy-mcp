@@ -19,8 +19,8 @@ importers:
   .:
     dependencies:
       '@cmssy/ai-tools':
-        specifier: 0.123.2
-        version: 0.123.2(zod@4.6.7)
+        specifier: 0.123.3
+        version: 0.123.3(zod@4.6.7)
       '@cmssy/types':
         specifier: 0.71.0
         version: 0.71.0
@@ -55,8 +55,8 @@ importers:
 
 packages:
 
-  '@cmssy/ai-tools@0.123.2':
-    resolution: {integrity: sha512-8xttvLp0FxnkTm/87oKuzY2wGbCKp6bhIkUXqwU8kVbAqoxhoATQddywkCs45pWTAO01x2ceZAWX7+s0FnNGHQ==}
+  '@cmssy/ai-tools@0.123.3':
+    resolution: {integrity: sha512-4SPY23o9V9scXMimS0vUHYEsd6s0rpVcW3thAsgLzInEFHLybeiWcD1HcVbT5uuq7VjYUKA68BdL80e9AhWJKw==}
     peerDependencies:
       zod: ^4
 
@@ -1195,7 +1195,7 @@ packages:
 
 snapshots:
 
-  '@cmssy/ai-tools@0.123.2(zod@4.6.7)':
+  '@cmssy/ai-tools@0.123.3(zod@4.6.7)':
     dependencies:
       '@cmssy/types': 0.71.0
       zod: 4.6.7
