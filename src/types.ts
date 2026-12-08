@@ -6,7 +6,6 @@ export interface BlockData {
   style?: Record<string, unknown>;
   advanced?: Record<string, unknown>;
   translations?: Record<string, { status: string }>;
-  defaultLanguage?: string;
   metadata?: Record<string, unknown>;
   blockVersion?: string;
 }
@@ -22,7 +21,6 @@ export interface LayoutBlock {
   style?: Record<string, unknown>;
   advanced?: Record<string, unknown>;
   translations?: Record<string, { status: string }>;
-  defaultLanguage?: string;
   metadata?: Record<string, unknown>;
   blockVersion?: string;
 }
@@ -139,7 +137,6 @@ export interface BlockInput {
   style?: Record<string, unknown>;
   advanced?: Record<string, unknown>;
   translations?: Record<string, { status: string }>;
-  defaultLanguage?: string;
   metadata?: Record<string, unknown>;
   blockVersion?: string;
 }
