@@ -71,7 +71,6 @@ export const PAGE_BY_ID_QUERY = `
         style
         advanced
         translations
-        defaultLanguage
         metadata {
           createdAt
           updatedAt
@@ -88,7 +87,6 @@ export const PAGE_BY_ID_QUERY = `
         style
         advanced
         translations
-        defaultLanguage
         metadata {
           createdAt
           updatedAt
@@ -100,14 +98,14 @@ export const PAGE_BY_ID_QUERY = `
       layoutBlocks {
         id type region order isActive
         content: contentWithShared settings style advanced
-        translations defaultLanguage
+        translations
         metadata { createdAt updatedAt createdBy version }
         blockVersion
       }
       publishedLayoutBlocks {
         id type region order isActive
         content: contentWithShared settings style advanced
-        translations defaultLanguage
+        translations
         metadata { createdAt updatedAt createdBy version }
         blockVersion
       }
@@ -504,7 +502,6 @@ export const SAVE_PAGE_MUTATION = `
         style
         advanced
         translations
-        defaultLanguage
         metadata {
           createdAt
           updatedAt
@@ -550,7 +547,6 @@ export const DEV_DRAFT_QUERY = `
         style
         advanced
         translations
-        defaultLanguage
         metadata {
           createdAt
           updatedAt
@@ -805,7 +801,6 @@ export const PUBLISH_PAGE_CONTENT_MUTATION = `
         style
         advanced
         translations
-        defaultLanguage
         metadata {
           createdAt
           updatedAt
@@ -843,7 +838,7 @@ export const REVERT_CONTENT_TO_PUBLISHED_MUTATION = `
       updatedAt
       blocks {
         id type content: contentWithShared settings style advanced
-        translations defaultLanguage blockVersion
+        translations blockVersion
       }
     } }
   }
@@ -907,7 +902,7 @@ export const UPDATE_PAGE_LAYOUT_MUTATION = `
       layoutBlocks {
         id type region order isActive
         content: contentWithShared settings style advanced
-        translations defaultLanguage
+        translations
         metadata { createdAt updatedAt createdBy version }
         blockVersion
       }

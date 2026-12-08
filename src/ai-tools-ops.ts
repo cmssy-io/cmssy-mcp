@@ -1391,7 +1391,6 @@ export function createMcpWorkspaceOps(
             translations: isEmpty(block.translations)
               ? prev.translations
               : block.translations,
-            defaultLanguage: block.defaultLanguage ?? prev.defaultLanguage,
             metadata: block.metadata ?? prev.metadata,
             blockVersion: block.blockVersion ?? prev.blockVersion,
           };
@@ -1696,7 +1695,6 @@ export function createMcpWorkspaceOps(
           ...block,
           id: newBlockId,
           translations,
-          defaultLanguage,
         };
         if (layoutRegion) {
           const existingLayout = page.layoutBlocks ?? [];

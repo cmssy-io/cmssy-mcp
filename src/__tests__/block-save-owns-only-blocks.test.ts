@@ -91,3 +91,17 @@ describe("a block write saves only the blocks it owns (CMS-2393)", () => {
     },
   );
 });
+
+describe("a block write sends no block defaultLanguage (CMS-2397)", () => {
+  it.each(WRITES)("%s", async (_name, write) => {
+    const { client, sent } = pageClient();
+
+    await write(createMcpWorkspaceOps(client));
+
+    const blocks = saveInput(sent).blocks as Array<Record<string, unknown>>;
+    expect(
+      blocks.filter((block) => Object.hasOwn(block, "defaultLanguage")),
+      "the backend refuses a block defaultLanguage: a block's source language is the workspace default",
+    ).toEqual([]);
+  });
+});
