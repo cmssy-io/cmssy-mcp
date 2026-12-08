@@ -1,5 +1,14 @@
 # @cmssy/mcp-server
 
+## 0.153.0
+
+- Block reads and writes carry no block `defaultLanguage` (CMS-2397): a
+  block's source language is always the workspace's default language.
+  `update_page_blocks`, `add_block_to_page` and the layout writes stop sending
+  it, and block queries stop selecting it. `@cmssy/ai-tools` 0.124.0 drops it
+  from the `update_page_blocks` input. Works with the cmssy API before and
+  after it removes `BlockDataInput.defaultLanguage`.
+
 ## 0.152.7
 
 - The block write tools (`update_page_blocks`, `add_block_to_page`,
