@@ -1,5 +1,13 @@
 # @cmssy/mcp-server
 
+## 0.152.7
+
+- The block write tools (`update_page_blocks`, `add_block_to_page`,
+  `update_block_content`, `remove_block_from_page`) save only the blocks and
+  the version they read (CMS-2393). They no longer re-send the page's name, slug
+  and parent, which could revert a rename or move made in between. Needs the
+  cmssy API with an optional `SavePageInput.name`/`slug` (cmssy#3769).
+
 ## 0.152.6
 
 - `@cmssy/ai-tools` 0.123.3 (CMS-2381): the block write tools say an image's

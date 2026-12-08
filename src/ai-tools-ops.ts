@@ -304,11 +304,6 @@ const isEmpty = (obj: unknown) =>
   obj == null ||
   (typeof obj === "object" && Object.keys(obj as object).length === 0);
 
-function toRelativeSlug(slug: string): string {
-  if (slug === "/") return "/";
-  return "/" + slug.split("/").filter(Boolean).pop();
-}
-
 function expectedVersionOf(page: {
   version?: string | number | null;
 }): number | undefined {
@@ -1406,9 +1401,6 @@ export function createMcpWorkspaceOps(
         }>(SAVE_PAGE_MUTATION, {
           input: {
             id: pageId,
-            name: page.name,
-            slug: toRelativeSlug(page.slug),
-            parentId: page.parentId ?? undefined,
             blocks: merged,
             expectedVersion: expectedVersionOf(page),
           },
@@ -1750,9 +1742,6 @@ export function createMcpWorkspaceOps(
         }>(SAVE_PAGE_MUTATION, {
           input: {
             id: pageId,
-            name: page.name,
-            slug: toRelativeSlug(page.slug),
-            parentId: page.parentId ?? undefined,
             blocks,
             expectedVersion: ev,
           },
@@ -1900,9 +1889,6 @@ export function createMcpWorkspaceOps(
           }>(SAVE_PAGE_MUTATION, {
             input: {
               id: pageId,
-              name: page.name,
-              slug: toRelativeSlug(page.slug),
-              parentId: page.parentId ?? undefined,
               blocks: targetArray,
               expectedVersion: ev,
             },
@@ -1959,9 +1945,6 @@ export function createMcpWorkspaceOps(
           await client.query(SAVE_PAGE_MUTATION, {
             input: {
               id: pageId,
-              name: page.name,
-              slug: toRelativeSlug(page.slug),
-              parentId: page.parentId ?? undefined,
               blocks: contentBlocks,
               expectedVersion: ev,
             },
