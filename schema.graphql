@@ -919,7 +919,6 @@ input BlockDataInput {
   advanced: JSON
   blockVersion: String
   content: JSON
-  defaultLanguage: String
   id: String!
   metadata: JSON
   settings: JSON
@@ -2726,7 +2725,6 @@ input LayoutBlockInput {
   advanced: JSON
   blockVersion: String
   content: JSON
-  defaultLanguage: String
   id: String!
   isActive: Boolean
   metadata: JSON
