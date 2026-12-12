@@ -386,7 +386,7 @@ return the signing secret **once** - it cannot be retrieved again.
 | Tool                       | Description                                              |
 | -------------------------- | -------------------------------------------------------- |
 | `list_webhooks`            | List webhook endpoints (secrets never returned)          |
-| `list_webhook_deliveries`  | Recent delivery attempts (pending/success/failed)        |
+| `list_webhook_deliveries`  | Recent delivery attempts (pending/success/failed/indeterminate) |
 | `list_webhook_event_types` | The authoritative allowlist of subscribable events       |
 | `create_webhook`           | Create an endpoint; returns the endpoint + secret (once) |
 | `update_webhook`           | Partial update; pass `enabled` to enable/disable         |

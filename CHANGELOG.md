@@ -1,5 +1,13 @@
 # @cmssy/mcp-server
 
+## 0.155.1
+
+- `list_webhook_deliveries` documents all four delivery statuses
+  (`@cmssy/ai-tools` 0.126.2, CMS-2453): `indeterminate` means retries ended
+  with no proof either way (a timeout, a dropped connection or a
+  408/502/503/504), and neither `failed` nor `indeterminate` proves the site
+  missed the event, so check the site before redelivering.
+
 ## 0.155.0
 
 - `list_pages` is paged (`@cmssy/ai-tools` 0.126.1, CMS-2424): it returns 50
