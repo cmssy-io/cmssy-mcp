@@ -136,7 +136,7 @@ On connect the server sends instructions that send an agent (v0, Lovable, Bolt, 
 | Tool                 | Description                                                                                                                                       |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `get_site_setup`     | Everything to build a site on the workspace: the files to write, packages, env vars filled in, steps                                             |
-| `list_pages`         | Page tree with hierarchy (optional `search` filter)                                                                                               |
+| `list_pages`         | Pages in tree order, 50 per call by default (`skip`/`limit`, optional `search`); returns `total` and `hasMore` |
 | `get_page`           | Full page with blocks, i18n content and region settings (own `regionSettings` + resolved `resolvedRegions` with inheritance source) by slug or id |
 | `get_site_config`    | Languages, navigation, site name                                                                                                                  |
 | `get_workspace_info` | Workspace name, plan, limits                                                                                                                      |

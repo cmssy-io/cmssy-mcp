@@ -1,5 +1,13 @@
 # @cmssy/mcp-server
 
+## 0.155.0
+
+- `list_pages` is paged (`@cmssy/ai-tools` 0.126.0, CMS-2424): it returns 50
+  pages by default, takes `skip` and `limit` (at most 100), and answers
+  `count`, `total` and `hasMore`, so a large workspace no longer lands in the
+  model's context whole. `search_content` shows 10 matches with `total` and
+  `hasMore`. A `skip` above 10000 is refused.
+
 ## 0.154.0
 
 - Order and customer anonymization tools from `@cmssy/ai-tools` 0.125.0
