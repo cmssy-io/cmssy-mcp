@@ -1,5 +1,25 @@
 # @cmssy/mcp-server
 
+## 0.154.0
+
+- Order and customer anonymization tools from `@cmssy/ai-tools` 0.125.0
+  (CMS-2415). `anonymize_order` erases the buyer's personal data from a
+  canceled, closed, fulfilled or refunded order, and `delete_junk_order`
+  permanently deletes a canceled order that took no payment and has no invoice
+  (both `orders:manage`). `start_customer_anonymization` runs the erasure over
+  every finished order of one customer as a background job;
+  `get_customer_anonymization_job` reads it by id or by customer (`orders:view`),
+  and `cancel_customer_anonymization` and `resume_customer_anonymization` stop
+  and continue it (`orders:view` + `orders:manage`). `anonymize_order`,
+  `delete_junk_order`, `start_customer_anonymization` and
+  `resume_customer_anonymization` ask for confirmation before they run.
+- `list_orders` and `get_order` return `anonymizedAt`: when the order's
+  customer data was erased, else null. `delete_carts` names `anonymize_order`
+  for a cart that already became an order.
+- Needs the cmssy API with `order.startCustomerAnonymization` and the job
+  queries; the vendored SDL is synced with production, which no longer has
+  `order.anonymizeCustomer`.
+
 ## 0.153.1
 
 - `@cmssy/ai-tools` 0.124.1: `delete_model` says it is refused while another

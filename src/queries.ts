@@ -1,3 +1,5 @@
+export * from "./order-anonymization-queries.js";
+
 // ─── Page Queries ────────────────────────────────────────────
 
 export const PAGES_QUERY = `
@@ -1498,6 +1500,7 @@ const ORDER_FRAGMENT = `
   payments { amount reference provider at recordedAt }
   taxSummary { name rate base amount }
   customFields
+  anonymizedAt
   createdAt
   updatedAt
 `;
@@ -1525,6 +1528,7 @@ const ORDER_LIST_FRAGMENT = `
   shippingTotal
   poNumber
   pipelineStageId
+  anonymizedAt
   createdAt
   updatedAt
 `;

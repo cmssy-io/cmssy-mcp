@@ -92,6 +92,12 @@ import {
   setOrderPipelineStageTool,
   recordOrderInvoiceTool,
   recordOrderInvoiceCorrectionTool,
+  anonymizeOrderTool,
+  deleteJunkOrderTool,
+  startCustomerAnonymizationTool,
+  getCustomerAnonymizationJobTool,
+  cancelCustomerAnonymizationTool,
+  resumeCustomerAnonymizationTool,
   listCartsTool,
   deleteCartsTool,
   listDiscountsTool,
@@ -313,6 +319,12 @@ export function toolCatalogue(client: CmssyApi, uploadTool: AiTool): AiTool[] {
     setOrderPipelineStageTool,
     recordOrderInvoiceTool,
     recordOrderInvoiceCorrectionTool,
+    anonymizeOrderTool,
+    deleteJunkOrderTool,
+    startCustomerAnonymizationTool,
+    getCustomerAnonymizationJobTool,
+    cancelCustomerAnonymizationTool,
+    resumeCustomerAnonymizationTool,
 
     // ─── Commerce: Carts ─────────────────────────────────────────
 

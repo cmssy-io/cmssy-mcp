@@ -284,6 +284,12 @@ are integer minor units (cents).** Order/discount write tools accept the
 | `set_order_pipeline_stage` | Move an order to a pipeline stage                                  |
 | `record_order_invoice`     | Attach an invoice (number, url, provider) to an order              |
 | `record_order_invoice_correction` | Attach a correction invoice (credit note) to an invoiced order |
+| `anonymize_order`          | Erase the buyer's personal data from a finished order; items, money and number stay. Irreversible |
+| `delete_junk_order`        | Permanently delete a canceled test or spam order that took no payment and has no invoice |
+| `start_customer_anonymization` | Background job: erase the buyer's data from every finished order of one customer |
+| `get_customer_anonymization_job` | Status and progress of a customer anonymization job, by id or the customer's active or latest job |
+| `cancel_customer_anonymization` | Stop a queued or running customer anonymization; erased orders stay erased |
+| `resume_customer_anonymization` | Continue a failed customer anonymization whose `resumable` is true |
 | `list_carts`               | List shopping carts (admin view, optional status filter) with their sales channel |
 | `delete_carts`             | Permanently delete 1-100 carts, all or nothing     |
 | `list_discounts`           | List discount codes (filter by enabled/type/code)                  |
