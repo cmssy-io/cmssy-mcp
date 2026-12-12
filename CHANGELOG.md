@@ -2,11 +2,10 @@
 
 ## 0.155.0
 
-- `list_pages` is paged (`@cmssy/ai-tools` 0.126.0, CMS-2424): it returns 50
+- `list_pages` is paged (`@cmssy/ai-tools` 0.126.1, CMS-2424): it returns 50
   pages by default, takes `skip` and `limit` (at most 100), and answers
   `count`, `total` and `hasMore`, so a large workspace no longer lands in the
-  model's context whole. `search_content` shows 10 matches with `total` and
-  `hasMore`. A `skip` above 10000 is refused.
+  model's context whole.
 
 ## 0.154.0
 

@@ -69,14 +69,12 @@ describe("pages.list window (CMS-2424)", () => {
     expect(out).toStrictEqual({ items: [], total: 120, hasMore: false });
   });
 
-  it("clamps the limit to 100 and refuses a skip above 10000", async () => {
+  it("clamps the limit to 100", async () => {
     const { client } = clientAnswering(ROWS);
-    const ops = createMcpWorkspaceOps(client).pages;
 
-    expect((await ops.list({ limit: 500 })).items).toHaveLength(100);
-    await expect(ops.list({ skip: 10_001 })).rejects.toThrow(
-      "skip cannot exceed 10000",
-    );
+    const out = await createMcpWorkspaceOps(client).pages.list({ limit: 500 });
+
+    expect(out.items).toHaveLength(100);
   });
 
   it("forwards the search to page.list and sends no search when none is given", async () => {
