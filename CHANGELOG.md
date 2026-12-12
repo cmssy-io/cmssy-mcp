@@ -1,5 +1,15 @@
 # @cmssy/mcp-server
 
+## 0.153.1
+
+- `@cmssy/ai-tools` 0.124.1: `delete_model` says it is refused while another
+  model or a page type has a relation field pointing at the model, and names
+  them. `update_model` says a slug change rewrites every relation target that
+  names the old slug in the workspace's other models and page types, while code
+  in the user's app that names the old slug is not changed. `update_model` and
+  `create_model` say a relation field whose target names no model of the
+  workspace is refused (CMS-2416).
+
 ## 0.153.0
 
 - Block reads and writes carry no block `defaultLanguage` (CMS-2397): a
