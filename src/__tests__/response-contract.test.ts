@@ -190,8 +190,8 @@ describe("the checker sees every call site it claims to grade", () => {
   });
 
   it("finds every CmssyApi.query call site in src", () => {
-    expect(SITES.length).toBe(189);
-    expect(TYPED.length).toBe(185);
+    expect(SITES.length).toBe(197);
+    expect(TYPED.length).toBe(193);
   });
 
   it("resolves the document text of every call site", () => {

@@ -1,4 +1,5 @@
 import { putObject } from "./put-object.js";
+import { orderAnonymizationOps } from "./order-anonymization-ops.js";
 import type { CmssyApi } from "./graphql-client.js";
 import {
   LOCAL_UPLOAD_POLICY,
@@ -2304,6 +2305,7 @@ export function createMcpWorkspaceOps(
       },
     },
     orders: {
+      ...orderAnonymizationOps(client),
       list: async (options) => {
         const res = await client.query<{
           order: {
@@ -2322,6 +2324,7 @@ export function createMcpWorkspaceOps(
                 state?: string | null;
                 total?: number | null;
                 currency?: string | null;
+                anonymizedAt?: string | null;
                 createdAt?: string | null;
               }>;
               total: number;
@@ -2361,6 +2364,7 @@ export function createMcpWorkspaceOps(
             state: o.state ?? null,
             total: o.total ?? null,
             currency: o.currency ?? null,
+            anonymizedAt: o.anonymizedAt ?? null,
             createdAt: o.createdAt ?? null,
           })),
           total: res.order.list.total,
@@ -2467,6 +2471,7 @@ export function createMcpWorkspaceOps(
               shipments?: OrderShipment[] | null;
               returns?: OrderReturn[] | null;
               customFields?: Record<string, unknown> | null;
+              anonymizedAt?: string | null;
               createdAt?: string | null;
             } | null;
           };
@@ -2520,6 +2525,7 @@ export function createMcpWorkspaceOps(
           shipments: o.shipments ?? [],
           returns: o.returns ?? [],
           customFields: o.customFields ?? {},
+          anonymizedAt: o.anonymizedAt ?? null,
           createdAt: o.createdAt ?? null,
         };
       },

@@ -175,6 +175,10 @@ const OBJECT_LEVEL_RULES: Record<string, { refused: unknown; accepted: unknown }
     refused: { jobId: " ", modelId: "" },
     accepted: { jobId: "6abd61e1a51c17ea3525336e", modelId: " " },
   },
+  get_customer_anonymization_job: {
+    refused: { jobId: " ", customerId: "" },
+    accepted: { jobId: "6abd61e1a51c17ea35253370", customerId: " " },
+  },
   get_record_import: {
     refused: { jobId: " ", modelIdOrSlug: "" },
     accepted: { jobId: "6abd61e1a51c17ea3525336f", modelIdOrSlug: " " },
@@ -255,6 +259,7 @@ describe("a rule the tool declares across its parameters is enforced through the
 const RULE_INSTEAD_OF_A_REQUIRED_FIELD = [
   "upload_media",
   "get_record_import",
+  "get_customer_anonymization_job",
   "get_product_bulk_job",
 ];
 
