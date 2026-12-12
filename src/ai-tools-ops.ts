@@ -57,6 +57,7 @@ import type {
   CompanyVatProfile,
   OrderTaxTreatment,
 } from "@cmssy/ai-tools";
+import { pageWindow } from "./page-window.js";
 import {
   BLOCK_USAGE_QUERY,
   MODEL_DEFINITION_BY_ID_QUERY,
@@ -1257,24 +1258,6 @@ export function createMcpWorkspaceOps(
       },
     },
     pages: {
-      search: async (query) => {
-        const res = await client.query<{
-          page: {
-            list: Array<{
-              id: string;
-              name: string;
-              slug: string;
-              published: boolean;
-            }>;
-          };
-        }>(PAGES_QUERY, { search: query });
-        return res.page.list.map((p) => ({
-          id: p.id,
-          name: p.name,
-          slug: p.slug,
-          published: p.published,
-        }));
-      },
       create: async (input) => {
         const mutationInput: Record<string, unknown> = {
           name: input.name,
@@ -1336,7 +1319,7 @@ export function createMcpWorkspaceOps(
         };
         return detail;
       },
-      list: async (search) => {
+      list: async (options) => {
         const res = await client.query<{
           page: {
             list: Array<{
@@ -1346,13 +1329,14 @@ export function createMcpWorkspaceOps(
               published?: boolean;
             }>;
           };
-        }>(PAGES_QUERY, search ? { search } : {});
-        return res.page.list.map((p) => ({
+        }>(PAGES_QUERY, options?.search ? { search: options.search } : {});
+        const rows = res.page.list.map((p) => ({
           id: p.id,
           name: p.name,
           slug: p.slug,
           published: Boolean(p.published),
         }));
+        return pageWindow(rows, options?.skip, options?.limit);
       },
       listTypes: async () => {
         const res = await client.query<{
