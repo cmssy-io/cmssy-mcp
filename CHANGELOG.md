@@ -1,5 +1,13 @@
 # @cmssy/mcp-server
 
+## 0.155.3
+
+- `create_model` / `update_model` say what a field's `hidden` flag does
+  (`@cmssy/ai-tools` 0.126.4): it keeps a model field off the site - no value,
+  no definition, no member access, no `urlPattern` use - while the field stays
+  editable in the admin record form. `create_page_type` / `update_page_type`
+  say the flag is stored and has no effect on a page type.
+
 ## 0.155.2
 
 - `create_model` / `update_model` document the two `urlPattern` tokens the
