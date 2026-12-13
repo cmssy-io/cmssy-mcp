@@ -15,8 +15,13 @@ MCP (Model Context Protocol) server for Cmssy CMS. Exposes CMS operations (pages
 
 - `pnpm build` - compile TypeScript to `dist/`
 - `pnpm dev -- --token cs_xxx --workspace-id xxx --api-url http://localhost:4000` - run locally
+- `pnpm lint` - ESLint over `src/` and `scripts/`
 - `pnpm typecheck` - type-check without emitting
 - `pnpm test` - Vitest suite in `src/__tests__/`, including `operations.validate` which checks every document in `queries.ts` against the vendored `schema.graphql`.
+
+## Before pushing
+
+GitHub Actions are off: the PR CI runs on a local Mac only after a push (status `n8n/check`), and nothing runs it for you before. Run this before every push and push only when it passes: `pnpm lint && pnpm typecheck && pnpm test && pnpm build`.
 
 ## Architecture
 
