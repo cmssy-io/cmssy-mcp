@@ -1,5 +1,15 @@
 # @cmssy/mcp-server
 
+## 0.155.2
+
+- `create_model` / `update_model` document the two `urlPattern` tokens the
+  backend accepts since CMS-2462 (`@cmssy/ai-tools` 0.126.3): the tree token
+  `{relationField.parentField*.fieldKey}` (one path segment per record up a
+  category tree, at most 10) and `{locale?}` (the language only when it is not
+  the default). The record tools list every reason `url` is null: an
+  unpublished parent anywhere up the tree, a value that is empty or `.` /
+  `..`, a tree that is too deep, loops or names a missing parent.
+
 ## 0.155.1
 
 - `list_webhook_deliveries` documents all four delivery statuses
