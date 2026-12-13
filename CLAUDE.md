@@ -15,7 +15,7 @@ MCP (Model Context Protocol) server for Cmssy CMS. Exposes CMS operations (pages
 
 - `pnpm build` - compile TypeScript to `dist/`
 - `pnpm dev -- --token cs_xxx --workspace-id xxx --api-url http://localhost:4000` - run locally
-- `pnpm lint` - ESLint over `src/` and `scripts/`
+- `pnpm lint` - ESLint over the repo (everything except `dist/`)
 - `pnpm typecheck` - type-check without emitting
 - `pnpm test` - Vitest suite in `src/__tests__/`, including `operations.validate` which checks every document in `queries.ts` against the vendored `schema.graphql`.
 
