@@ -4,9 +4,10 @@
 
 - A hidden subfield is now withheld inside a repeater too, so the model and
   page-type tools drop the repeater exception from the `hidden` flag
-  (`@cmssy/ai-tools` 0.126.6). They also say to put a list or repeater subfield
+  (`@cmssy/ai-tools` 0.126.7). They also say to put a list or repeater subfield
   in `itemFields`: once `itemFields` holds any subfield, one declared only in
-  `fields` is not hidden.
+  `fields` is not hidden on a page type and not served in record values on a
+  model.
 
 ## 0.155.3
 
