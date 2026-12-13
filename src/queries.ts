@@ -275,6 +275,8 @@ export const BLOCK_USAGE_QUERY = `
           layoutPublishedCount
           devDraftCount
           historyCount
+          pageCount
+          pagesTruncated
           pages { id name slug surfaces }
         }
       }
