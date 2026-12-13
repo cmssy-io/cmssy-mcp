@@ -3212,6 +3212,17 @@ type MfaStatus {
   recoveryCodesLeft: Int!
 }
 
+input MintRecordDraftTokenInput {
+  """One of the workspace's enabled languages."""
+  locale: String!
+  recordId: ID!
+
+  """
+  Unsaved text by field key. A key outside the model's `previewFieldKeys` and a value that is not a string are left out of the signed payload.
+  """
+  values: JSON!
+}
+
 type ModelAuthConfig {
   """
   Relation field on this model that points at the customer's company (a record of another model).
@@ -3367,6 +3378,11 @@ type ModelDefinition {
   icon: String!
   id: String!
   name: String!
+
+  """
+  Keys of the fields whose unsaved text the record editor may show on the framed site before saving: text, textarea, rich text and markdown fields that are not hidden, not unique, and not read by the URL pattern, the cart (SKU, price, image, tax rate, inventory) or the member login. `record.mintDraftToken` signs no other key.
+  """
+  previewFieldKeys: [String!]!
   product: ModelProductConfig
   recordCount: Int!
   slug: String!
@@ -3653,13 +3669,25 @@ type NotificationActor {
   userId: ID!
 }
 
+"""Paginated list of the caller's notifications"""
+type NotificationList {
+  hasMore: Boolean!
+  items: [Notification!]!
+  total: Int!
+}
+
 type NotificationMutations {
   markAllRead: Int!
   markRead(notificationId: ID!): Notification!
 }
 
 type NotificationQueries {
-  list(limit: Int = 20, offset: Int = 0): [Notification!]!
+  list(
+    limit: Int = 20
+
+    """Rows to skip. An offset above 10,000 is refused."""
+    offset: Int = 0
+  ): NotificationList!
   unreadCount: Int!
 }
 
@@ -5379,6 +5407,13 @@ type PageTask {
   title: String!
 }
 
+"""Paginated list of page tasks"""
+type PageTaskList {
+  hasMore: Boolean!
+  items: [PageTask!]!
+  total: Int!
+}
+
 type PageTaskMutations {
   create(assigneeUserId: ID, blockId: String, description: String, dueDate: String, pageId: ID!, title: String!): PageTask!
   delete(taskId: ID!): DeletionResult!
@@ -5386,8 +5421,31 @@ type PageTaskMutations {
 }
 
 type PageTaskQueries {
-  list(pageId: ID!): [PageTask!]!
-  mine(limit: Int = 50, offset: Int = 0): [PageTask!]!
+  list(
+    blockId: String
+    limit: Int = 50
+
+    """Rows to skip. An offset above 10,000 is refused."""
+    offset: Int = 0
+    pageId: ID!
+  ): PageTaskList!
+  mine(
+    limit: Int = 50
+
+    """Rows to skip. An offset above 10,000 is refused."""
+    offset: Int = 0
+  ): PageTaskList!
+
+  """
+  Pages holding at least one open task assigned to the caller, ordered by page id; at most 1000.
+  """
+  minePageIds: [ID!]!
+  openCount(pageId: ID!): Int!
+
+  """
+  Zero-based index of the task in its page's whole task list, oldest first; null when no such task exists in this workspace.
+  """
+  position(taskId: ID!): Int
 }
 
 type PageTypeGraphQL {
@@ -6856,6 +6914,26 @@ input ReceiveReturnInput {
 }
 
 """
+A short-lived proof that lets the framed site show one record's unsaved text. The site verifies `token` against `payload` with its own copy of the workspace draft secret, which this type never carries.
+"""
+type RecordDraftToken {
+  """SHA-256 hex of `payload`."""
+  digest: String!
+
+  """Two minutes after the server signed it."""
+  expiresAt: DateTime!
+
+  """The field keys that made it into `payload`."""
+  keys: [String!]!
+
+  """
+  base64url JSON `{ recordId, locale, values }` - what was signed. At most 4096 characters: the largest values are left out first until it fits.
+  """
+  payload: String!
+  token: String!
+}
+
+"""
 Why an import failed: `stalled` made no progress for too long, `enqueueFailed` could not queue its next step, `unexpected` hit an error the admin cannot act on - these three can be resumed. `modelUnavailable` lost its model and `invalidUpsertKey` names a key the model no longer allows; these cannot.
 """
 enum RecordImportFailureReason {
@@ -7055,6 +7133,11 @@ type RecordMutations {
   create(input: CreateModelRecordInput!): ModelRecord!
   delete(force: Boolean, id: ID!): DeletionResult!
   import(input: ImportModelRecordsInput!): ImportModelRecordsResult!
+
+  """
+  Signs a record's unsaved text for the framed site's preview. Needs a signed-in session with models:edit - an API token is refused.
+  """
+  mintDraftToken(input: MintRecordDraftTokenInput!): RecordDraftToken!
   patch(input: PatchModelRecordInput!): ModelRecord
 
   """
@@ -7827,7 +7910,33 @@ type SiteConfigQueries {
   get: SiteConfig
 }
 
+"""
+Why a site-member auth mutation failed. Set whenever success is false, null on success; branch on it, not on message.
+"""
+enum SiteMemberAuthFailure {
+  ALREADY_YOUR_LOGIN
+  CONCURRENT_UPDATE
+  DUPLICATE_VALUE
+  FIELD_NOT_AVAILABLE_AT_REGISTRATION
+  FIELD_TOO_LARGE
+  INVALID_CREDENTIALS
+  INVALID_EMAIL
+  INVALID_FIELDS
+  INVALID_IDENTITY
+  INVALID_MEDIA
+  INVALID_OR_EXPIRED_LINK
+  LOGIN_IN_USE
+  NOT_ALLOWED_FOR_MEMBERS
+  NOT_SIGNED_IN
+  REGISTRATION_UNAVAILABLE
+  VERIFICATION_FAILED
+  WEAK_PASSWORD
+  WRONG_PASSWORD
+}
+
 type SiteMemberAuthResponse {
+  """Why the call failed, when success is false; null on success."""
+  code: SiteMemberAuthFailure
   message: String!
   success: Boolean!
 }
@@ -7841,6 +7950,9 @@ input SiteMemberLoginInput {
 type SiteMemberLoginResponse {
   accessToken: String
   accessTokenExpiresIn: Int
+
+  """Why the call failed, when success is false; null on success."""
+  code: SiteMemberAuthFailure
   message: String!
   refreshToken: String
   success: Boolean!
@@ -9005,7 +9117,7 @@ type WorkspaceOrganization {
 
 type WorkspaceQueries {
   """
-  The workspace's background jobs: every running, awaiting and stopped job, and the 10 most recently finished of the last 24 hours. Reading it ends a job that stalled and a live job whose model was deleted. `ids` adds the workspace's jobs with those ids whatever their state or age, each once and in its final state; an id that names no job of the workspace, or an import that never started, is skipped. Each family is shown only to a member who may see it: product bulk jobs and record imports need `models:view`, customer anonymizations need `orders:view`; a member with neither gets an empty list.
+  The workspace's background jobs: every running, awaiting and stopped job, and the 10 most recently finished of the last 24 hours. Jobs are shown as stored: a job that stalled is ended by a background sweep within minutes, and a row whose model was deleted says so in `modelExists`. `ids` adds the workspace's jobs with those ids whatever their state or age, each once and in its final state; an id that names no job of the workspace, or an import that never started, is skipped. Each family is shown only to a member who may see it: product bulk jobs and record imports need `models:view`, customer anonymizations need `orders:view`; a member with neither gets an empty list.
   """
   backgroundJobs(
     """Job ids to return in addition to the default list, at most 50."""
