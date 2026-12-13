@@ -2,11 +2,14 @@
 
 ## 0.155.3
 
-- `create_model` / `update_model` say what a field's `hidden` flag does
-  (`@cmssy/ai-tools` 0.126.4): it keeps a model field off the site - no value,
-  no definition, no member access, no `urlPattern` use - while the field stays
-  editable in the admin record form. `create_page_type` / `update_page_type`
-  say the flag is stored and has no effect on a page type.
+- The model and page-type tools say what a field's `hidden` flag does
+  (`@cmssy/ai-tools` 0.126.5). It keeps the field off the site and leaves it
+  editable in the admin: on a model the delivery API returns neither value nor
+  definition, a member cannot read or set it and `urlPattern` cannot use it; on
+  a page type the value is left out of a page's `customFields` and cannot be
+  filtered or sorted by. Two limits are named: a hidden subfield inside a
+  repeater is still served, and taking a hidden field out of a page type
+  leaves its stored values served unless a hidden parent still covers them.
 
 ## 0.155.2
 
