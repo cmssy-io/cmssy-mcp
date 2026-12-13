@@ -1,5 +1,16 @@
 # @cmssy/mcp-server
 
+## 0.155.3
+
+- The model and page-type tools say what a field's `hidden` flag does
+  (`@cmssy/ai-tools` 0.126.5). It keeps the field off the site and leaves it
+  editable in the admin: on a model the delivery API returns neither value nor
+  definition, a member cannot read or set it and `urlPattern` cannot use it; on
+  a page type the value is left out of a page's `customFields` and cannot be
+  filtered or sorted by. Two limits are named: a hidden subfield inside a
+  repeater is still served, and taking a hidden field out of a page type
+  leaves its stored values served unless a hidden parent still covers them.
+
 ## 0.155.2
 
 - `create_model` / `update_model` document the two `urlPattern` tokens the
