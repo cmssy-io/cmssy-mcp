@@ -7,7 +7,6 @@ import {
   type FragmentDefinitionNode,
   type SelectionSetNode,
 } from "graphql";
-import * as operations from "../queries.js";
 
 export const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const CLIENT_TYPE = "CmssyApi";

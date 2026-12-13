@@ -28,7 +28,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "init-assets": "node scripts/bundle-init-assets.mjs",
-    "init-assets:check": "node scripts/bundle-init-assets.mjs --check"
+    "init-assets:check": "node scripts/bundle-init-assets.mjs --check",
+    "lint": "eslint ."
   },
   "keywords": [
     "mcp",
@@ -48,10 +49,14 @@
   },
   "devDependencies": {
     "@cmssy/cli": "19.39.2",
+    "@eslint/js": "^10.0.1",
     "@types/node": "^22.0.0",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
     "graphql": "^16.10.0",
     "tsx": "^4.19.4",
     "typescript": "~5.7.2",
+    "typescript-eslint": "^8.75.0",
     "vitest": "^3.2.0"
   },
   "engines": {

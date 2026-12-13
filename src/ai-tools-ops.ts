@@ -847,7 +847,6 @@ export function createMcpWorkspaceOps(
   client: CmssyApi,
   uploadPolicy: UploadSourcePolicy = LOCAL_UPLOAD_POLICY,
 ): WorkspaceOps {
-  const ws = client.workspaceId;
   return {
     models: {
       list: async () => {
@@ -1018,7 +1017,6 @@ export function createMcpWorkspaceOps(
         if (!recRes.record.get) return null;
         const rec = recRes.record.get;
         const model = await resolveModel(client, rec.modelId);
-        let currentData: Record<string, unknown> = rec.data ?? {};
         let currentUrl: string | null = rec.publicUrl ?? null;
         if (status !== undefined) {
           const res = await client.query<{
@@ -1033,7 +1031,6 @@ export function createMcpWorkspaceOps(
             input: { id: recordId, status },
           });
           if (!res.record.setStatus) return null;
-          currentData = res.record.setStatus.data ?? currentData;
           currentUrl = res.record.setStatus.publicUrl ?? null;
         }
         if (data !== undefined) {
@@ -1049,7 +1046,6 @@ export function createMcpWorkspaceOps(
             input: { id: recordId, data },
           });
           if (!res.record.patch) return null;
-          currentData = res.record.patch.data ?? currentData;
           currentUrl = res.record.patch.publicUrl ?? null;
         }
         if (published !== undefined) {
@@ -1543,6 +1539,7 @@ export function createMcpWorkspaceOps(
           const message = err instanceof Error ? err.message : String(err);
           throw new Error(
             `Content published, but the layout axis failed and is still unpublished: ${message}. Note: re-running publish also re-publishes the current content draft, so publish any pending content edits first.`,
+            { cause: err },
           );
         }
         if (!res.page.publishLayout) {

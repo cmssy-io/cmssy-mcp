@@ -83,6 +83,7 @@ async function resolveFromFile(
   } catch (err) {
     throw new Error(
       `Cannot read file "${filePath}": ${err instanceof Error ? err.message : String(err)}`,
+      { cause: err },
     );
   }
   if (mimeFromFilename(basename(target)) !== mimeType) {
@@ -102,6 +103,7 @@ async function resolveFromFile(
   } catch (err) {
     throw new Error(
       `Cannot read file "${filePath}": ${err instanceof Error ? err.message : String(err)}`,
+      { cause: err },
     );
   }
   assertSize(bytes, `File "${filePath}"`);
