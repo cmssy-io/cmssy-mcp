@@ -1,13 +1,21 @@
 # @cmssy/mcp-server
 
-## 0.155.4
+## 0.155.5
 
 - `list_block_usage` lists at most 50 pages per block type (CMS-2480,
   `@cmssy/ai-tools` 0.126.8). Each type also carries `pageCount`, the total
   number of pages that store it, and `pagesTruncated`, true when the list is
   cut. The summary counts unregistered types' pages from `pageCount` and names
-  every cut list with its total. Also picks up the model repeater `itemFields`
-  wording from `@cmssy/ai-tools` 0.126.6-0.126.7 (CMS-2492).
+  every cut list with its total.
+
+## 0.155.4
+
+- A hidden subfield is now withheld inside a repeater too, so the model and
+  page-type tools drop the repeater exception from the `hidden` flag
+  (`@cmssy/ai-tools` 0.126.7). They also say to put a list or repeater subfield
+  in `itemFields`: once `itemFields` holds any subfield, one declared only in
+  `fields` is not hidden on a page type and not served in record values on a
+  model.
 
 ## 0.155.3
 
