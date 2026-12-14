@@ -150,16 +150,15 @@ function resolveEmbeddedFile(url: string, filename?: string): ResolvedUpload {
   }
   const maxEncodedLength = 4 * Math.ceil(MAX_UPLOAD_SIZE / 3);
   let payload = url.slice(header[0].length);
+  // Escapes count towards the transport limit, before decoding allocates a copy.
+  if (payload.length > maxEncodedLength) throw tooLarge("Embedded file");
   if (payload.includes("%")) {
-    // Each base64 character can occupy three bytes as a URL escape.
-    if (payload.length > 3 * maxEncodedLength) throw tooLarge("Embedded file");
     try {
       payload = decodeURIComponent(payload);
     } catch {
       throw new Error("Invalid embedded file encoding");
     }
   }
-  if (payload.length > maxEncodedLength) throw tooLarge("Embedded file");
   const bytes = Buffer.from(payload, "base64");
   if (bytes.toString("base64") !== payload) {
     throw new Error("Invalid embedded file encoding");

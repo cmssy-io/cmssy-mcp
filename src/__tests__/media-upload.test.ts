@@ -373,6 +373,12 @@ describe("embedded files", () => {
     expect(result.bytes).toEqual(Buffer.from([71, 73, 70, 56, 57, 97, 255, 236]));
   });
 
+  it("bounds the wire payload before attempting percent decoding", async () => {
+    const maxLength = 4 * Math.ceil((50 * 1024 * 1024) / 3);
+    const url = "data:image/png;base64," + "A".repeat(maxLength) + "%ZZ";
+    await expect(resolveUploadSource({ url })).rejects.toThrow("exceeds the upload limit");
+  });
+
   it("rejects a conflicting filename", async () => {
     await expect(
       resolveUploadSource({ url: "data:image/webp;base64,UklGRg==", filename: "post.pdf" }),
