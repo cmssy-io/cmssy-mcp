@@ -74,7 +74,7 @@ async function readRoutes() {
   } catch (error) {
     // Replacing a page can change its ID without changing the route.
     // Retry once from the beginning and still require a stable list.
-    if (!(error instanceof Error) || !error.message.includes("Published pages changed during pagination")) throw error;
+    if (!(error instanceof Error) || !/^(Published pages changed during pagination|Duplicate page (path|ID)|Empty continuation)/.test(error.message)) throw error;
     return read();
   }
 }
