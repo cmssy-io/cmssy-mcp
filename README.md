@@ -54,7 +54,7 @@ Instead of CLI args, you can set:
 
 - `CMSSY_API_TOKEN` — API token (`cs_xxx`)
 - `CMSSY_WORKSPACE_ID` — Workspace ID
-- `CMSSY_API_URL` — API URL (optional; defaults to `https://api.cmssy.io`, so set it only for a self-hosted backend)
+- `CMSSY_API_URL` - CMSSY-managed API endpoint (defaults to `https://api.cmssy.io`).
 
 ### Checking which build is running
 

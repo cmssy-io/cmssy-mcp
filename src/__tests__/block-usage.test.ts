@@ -17,6 +17,8 @@ const report = {
       layoutPublishedCount: 0,
       devDraftCount: 0,
       historyCount: null,
+      pageCount: 1,
+      pagesTruncated: false,
       pages: [{ id: "p1", name: "Home", slug: "/", surfaces: ["draft"] }],
     },
   ],
@@ -46,6 +48,14 @@ describe("workspace.blockUsage (CMS-1881)", () => {
       types: ["legacy"],
       includeHistory: true,
     });
+  });
+
+  it("asks for the total page count and whether the page list was cut", async () => {
+    const { client, query } = clientAnswering({ blockManifest: { usage: report } });
+
+    await createMcpWorkspaceOps(client).workspace.blockUsage({});
+
+    expect(query.mock.calls[0][0]).toMatch(/historyCount\s+pageCount\s+pagesTruncated\s+pages \{/);
   });
 
   it("sends null for filters the caller left out", async () => {
