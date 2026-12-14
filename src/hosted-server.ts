@@ -90,7 +90,15 @@ export function createHostedServer(options: HostedServerOptions): McpServer {
 
   for (const template of toolCatalogue(
     unresolvedClient,
-    uploadMediaFromUrlTool as AiTool,
+    {
+      ...uploadMediaFromUrlTool,
+      description:
+        "Upload a file to workspace Media from a public HTTPS URL or a base64 data URL (raster images, audio, video, PDF, Word, Excel, up to 50 MB subject to request limits). For rich text, upload each image first and use the returned url as img src. Never embed base64 in post HTML.",
+      inputSchema: z.strictObject({
+        ...uploadMediaFromUrlTool.inputSchema.shape,
+        url: z.url().describe("Public HTTPS URL or data:<mime-type>;base64,<encoded bytes>"),
+      }),
+    } as AiTool,
   )) {
     bindHostedTool(
       server,

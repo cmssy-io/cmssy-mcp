@@ -151,6 +151,30 @@ describe("hosted server (CMS-2095)", () => {
     expect(fetchUrl).toHaveBeenCalledWith("http://169.254.169.254/x");
   });
 
+  it.each([
+    ["post.webp", "image/webp", "UklGRg==", 4],
+    ["brief.pdf", "application/pdf", "JVBERi0=", 5],
+    ["clip.mp4", "video/mp4", "AAAAAA==", 4],
+    ["speech.mp3", "audio/mpeg", "SUQz", 3],
+  ] as const)("routes %s to the selected workspace's Media upload", async (filename, mimeType, payload, size) => {
+    const { server, clients, fetchUrl } = hosted();
+    const client = await connectServer(server);
+    const result = await client.callTool({
+      name: "upload_media",
+      arguments: {
+        workspace: "acme/blog",
+        url: `data:${mimeType};base64,${payload}`,
+        filename,
+      },
+    });
+    expect(text(result)).toBe("queried acme/blog");
+    expect(clients["acme/blog"]!.query).toHaveBeenCalledWith(
+      expect.any(String),
+      { filename, mimeType, size },
+    );
+    expect(fetchUrl).not.toHaveBeenCalled();
+  });
+
   it("runs a destructive tool at once, in the workspace the call named", async () => {
     const { server, clients } = hosted();
     const client = await connectServer(server);

@@ -350,3 +350,45 @@ describe("resolveUploadSource - size cap while reading (CMS-2095)", () => {
     expect(served).toBeLessThanOrEqual(limit + 2 * chunk.byteLength);
   });
 });
+
+describe("embedded files", () => {
+  it("decodes a WebP for Media without fetching or using its payload as a name", async () => {
+    const fetchUrl = vi.fn();
+    const result = await resolveUploadSource(
+      { url: "data:image/webp;base64,UklGRg==" },
+      { allowFilePath: false, fetchUrl },
+    );
+    expect(result).toEqual({
+      filename: "upload.webp",
+      mimeType: "image/webp",
+      bytes: Buffer.from("RIFF"),
+    });
+    expect(fetchUrl).not.toHaveBeenCalled();
+  });
+
+  it("decodes escaped base64 characters in a data URL", async () => {
+    const result = await resolveUploadSource({
+      url: "data:image/gif;base64,R0lGODlh%2F%2Bw%3D",
+    });
+    expect(result.bytes).toEqual(Buffer.from([71, 73, 70, 56, 57, 97, 255, 236]));
+  });
+
+  it("bounds the wire payload before attempting percent decoding", async () => {
+    const maxLength = 4 * Math.ceil((50 * 1024 * 1024) / 3);
+    const url = "data:image/png;base64," + "A".repeat(maxLength) + "%ZZ";
+    await expect(resolveUploadSource({ url })).rejects.toThrow("exceeds the upload limit");
+  });
+
+  it("rejects a conflicting filename", async () => {
+    await expect(
+      resolveUploadSource({ url: "data:image/webp;base64,UklGRg==", filename: "post.pdf" }),
+    ).rejects.toThrow("Filename extension");
+  });
+
+  it.each(["data:image/svg+xml;base64,AAAA", "data:image/png;base64,!?", "data:image/png;base64,%ZZ"])(
+    "refuses invalid image input %s",
+    async (url) => {
+      await expect(resolveUploadSource({ url })).rejects.toThrow("Invalid embedded file");
+    },
+  );
+});
