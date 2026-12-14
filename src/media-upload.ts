@@ -148,10 +148,18 @@ function resolveEmbeddedFile(url: string, filename?: string): ResolvedUpload {
   if (filename && mimeFromFilename(filename) !== mimeType) {
     throw new Error("Filename extension must match the embedded file type");
   }
-  const payload = url.slice(header[0].length);
-  if (payload.length > 4 * Math.ceil(MAX_UPLOAD_SIZE / 3)) {
-    throw tooLarge("Embedded file");
+  const maxEncodedLength = 4 * Math.ceil(MAX_UPLOAD_SIZE / 3);
+  let payload = url.slice(header[0].length);
+  if (payload.includes("%")) {
+    // Each base64 character can occupy three bytes as a URL escape.
+    if (payload.length > 3 * maxEncodedLength) throw tooLarge("Embedded file");
+    try {
+      payload = decodeURIComponent(payload);
+    } catch {
+      throw new Error("Invalid embedded file encoding");
+    }
   }
+  if (payload.length > maxEncodedLength) throw tooLarge("Embedded file");
   const bytes = Buffer.from(payload, "base64");
   if (bytes.toString("base64") !== payload) {
     throw new Error("Invalid embedded file encoding");

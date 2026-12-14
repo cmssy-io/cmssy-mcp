@@ -366,13 +366,20 @@ describe("embedded files", () => {
     expect(fetchUrl).not.toHaveBeenCalled();
   });
 
+  it("decodes escaped base64 characters in a data URL", async () => {
+    const result = await resolveUploadSource({
+      url: "data:image/gif;base64,R0lGODlh%2F%2Bw%3D",
+    });
+    expect(result.bytes).toEqual(Buffer.from([71, 73, 70, 56, 57, 97, 255, 236]));
+  });
+
   it("rejects a conflicting filename", async () => {
     await expect(
       resolveUploadSource({ url: "data:image/webp;base64,UklGRg==", filename: "post.pdf" }),
     ).rejects.toThrow("Filename extension");
   });
 
-  it.each(["data:image/svg+xml;base64,AAAA", "data:image/png;base64,!?"])(
+  it.each(["data:image/svg+xml;base64,AAAA", "data:image/png;base64,!?", "data:image/png;base64,%ZZ"])(
     "refuses invalid image input %s",
     async (url) => {
       await expect(resolveUploadSource({ url })).rejects.toThrow("Invalid embedded file");
