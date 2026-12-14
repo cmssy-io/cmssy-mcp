@@ -189,6 +189,14 @@ describe("bundled init files", () => {
     );
   });
 
+  it.each([true, false])("verifies route membership with cacheComponents=%s", async (cacheComponents) => {
+    const { client } = recordingClient(() => setupData);
+    const { files } = await getSiteSetup(client, { framework: "next", cacheComponents });
+    const service = files.find((file) => file.path === "services/pages.ts")?.content;
+    expect(service).toContain("fetchAllCmssyPageSummaries(cmssy,");
+    expect(service).toContain("verifyRoutes: true");
+  });
+
   it("vary only files the default template has", () => {
     const paths = new Set(NEXT_INIT_FILES.map((file) => file.path));
 

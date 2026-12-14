@@ -13,6 +13,7 @@ import {
   visitWithTypeInfo,
   type GraphQLSchema,
 } from "graphql";
+import { fetchAllCmssyPageSummaries } from "@cmssy/core";
 import * as operations from "../queries.js";
 
 // schema.graphql is a committed copy of the backend's canonical SDL
@@ -30,6 +31,32 @@ const ops = Object.entries(operations).flatMap(([name, op]) =>
 );
 
 describe("MCP operations validate against the backend SDL", () => {
+  it("validates the Next scaffold's route query and cursor against the SDL", async () => {
+    const cursors: (string | null)[] = [];
+    const pages = await fetchAllCmssyPageSummaries(
+      { org: "example", workspaceSlug: "shop" },
+      {
+        verifyRoutes: true,
+        retry: "build",
+        fetch: async (_url, init) => {
+          const { query, variables } = JSON.parse(init.body);
+          expect(validate(schema, parse(query)).map((error) => error.message)).toEqual([]);
+          const after = variables.after ?? null;
+          cursors.push(after);
+          const id = after ? "last" : "first";
+          const listPage = {
+            items: [{ id, slug: "/" + id, publishedAt: "2026-12-01", updatedAt: null, order: 0 }],
+            hasMore: !after,
+            nextCursor: after ? null : "more",
+          };
+          return Response.json({ data: { public: { page: { listPage } } } });
+        },
+      },
+    );
+    expect(cursors).toEqual([null, "more", null, "more"]);
+    expect(pages.map((page) => page.slug)).toEqual(["/first", "/last"]);
+  });
+
   it("exports at least one operation", () => {
     expect(ops.length).toBeGreaterThan(0);
   });

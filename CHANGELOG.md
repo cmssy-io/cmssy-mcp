@@ -1,5 +1,11 @@
 # @cmssy/mcp-server
 
+## 0.157.0
+
+- Next.js projects scaffolded by MCP now follow `public.page.listPage`
+  cursors for static paths. Deploy the paginated delivery API first.
+  Templates come from `@cmssy/cli` 19.46.0 (CMS-2479).
+
 ## 0.156.0
 
 - `upload_media` accepts base64 data URLs for raster images, video, audio,
