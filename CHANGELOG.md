@@ -1,5 +1,11 @@
 # @cmssy/mcp-server
 
+## 0.156.0
+
+- `upload_media` accepts base64 data URLs for raster images, video, audio,
+  PDF, Word and Excel files. A hosted client can now upload a file to Media
+  without first putting it at a public URL (CMS-2521).
+
 ## 0.155.5
 
 - `list_block_usage` lists at most 50 pages per block type (CMS-2480,

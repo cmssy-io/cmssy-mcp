@@ -136,6 +136,34 @@ async function readCapped(response: Response, source: string): Promise<Buffer> {
   return Buffer.concat(chunks);
 }
 
+function resolveEmbeddedFile(url: string, filename?: string): ResolvedUpload {
+  const header = /^data:([^;,]{1,128});base64,/i.exec(url);
+  const mimeType = header?.[1]?.toLowerCase();
+  const extension = Object.keys(MIME_BY_EXTENSION).find(
+    (key) => MIME_BY_EXTENSION[key] === mimeType,
+  );
+  if (!header || !mimeType || !extension || mimeType === "image/svg+xml") {
+    throw new Error("Invalid embedded file format");
+  }
+  if (filename && mimeFromFilename(filename) !== mimeType) {
+    throw new Error("Filename extension must match the embedded file type");
+  }
+  const payload = url.slice(header[0].length);
+  if (payload.length > 4 * Math.ceil(MAX_UPLOAD_SIZE / 3)) {
+    throw tooLarge("Embedded file");
+  }
+  const bytes = Buffer.from(payload, "base64");
+  if (bytes.toString("base64") !== payload) {
+    throw new Error("Invalid embedded file encoding");
+  }
+  assertSize(bytes, "Embedded file");
+  return {
+    bytes,
+    filename: filename || `upload.${extension}`,
+    mimeType,
+  };
+}
+
 async function resolveFromUrl(
   url: string,
   filenameOverride: string | undefined,
@@ -191,6 +219,9 @@ export async function resolveUploadSource(
     return resolveFromFile(input.filePath, input.filename);
   }
   if (input.url) {
+    if (/^data:/i.test(input.url)) {
+      return resolveEmbeddedFile(input.url, input.filename);
+    }
     return resolveFromUrl(input.url, input.filename, policy.fetchUrl);
   }
   throw new Error("Provide exactly one of filePath or url");

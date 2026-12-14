@@ -350,3 +350,32 @@ describe("resolveUploadSource - size cap while reading (CMS-2095)", () => {
     expect(served).toBeLessThanOrEqual(limit + 2 * chunk.byteLength);
   });
 });
+
+describe("embedded files", () => {
+  it("decodes a WebP for Media without fetching or using its payload as a name", async () => {
+    const fetchUrl = vi.fn();
+    const result = await resolveUploadSource(
+      { url: "data:image/webp;base64,UklGRg==" },
+      { allowFilePath: false, fetchUrl },
+    );
+    expect(result).toEqual({
+      filename: "upload.webp",
+      mimeType: "image/webp",
+      bytes: Buffer.from("RIFF"),
+    });
+    expect(fetchUrl).not.toHaveBeenCalled();
+  });
+
+  it("rejects a conflicting filename", async () => {
+    await expect(
+      resolveUploadSource({ url: "data:image/webp;base64,UklGRg==", filename: "post.pdf" }),
+    ).rejects.toThrow("Filename extension");
+  });
+
+  it.each(["data:image/svg+xml;base64,AAAA", "data:image/png;base64,!?"])(
+    "refuses invalid image input %s",
+    async (url) => {
+      await expect(resolveUploadSource({ url })).rejects.toThrow("Invalid embedded file");
+    },
+  );
+});
