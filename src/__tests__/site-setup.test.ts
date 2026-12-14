@@ -189,13 +189,12 @@ describe("bundled init files", () => {
     );
   });
 
-  it("paginates published paths in both Next templates", () => {
-    for (const files of [NEXT_INIT_FILES, [...NEXT_CACHE_COMPONENTS_FILES, ...NEXT_INIT_FILES]]) {
-      const service = files.find((file) => file.path === "services/pages.ts")?.content;
-      expect(service).toContain("listPage(");
-      expect(service).toContain("nextCursor");
-      expect(service).not.toMatch(/\blist\s*\(/);
-    }
+  it.each([true, false])("verifies route membership with cacheComponents=%s", async (cacheComponents) => {
+    const { client } = recordingClient(() => setupData);
+    const { files } = await getSiteSetup(client, { framework: "next", cacheComponents });
+    const service = files.find((file) => file.path === "services/pages.ts")?.content;
+    expect(service).toContain("fetchAllCmssyPageSummaries(cmssy,");
+    expect(service).toContain("verifyRoutes: true");
   });
 
   it("vary only files the default template has", () => {

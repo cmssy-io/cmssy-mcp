@@ -49,6 +49,7 @@
   },
   "devDependencies": {
     "@cmssy/cli": "19.46.0",
+    "@cmssy/core": "19.46.0",
     "@eslint/js": "^10.0.1",
     "@types/node": "^22.0.0",
     "eslint": "^10.17.0",

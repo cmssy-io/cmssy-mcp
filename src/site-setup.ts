@@ -62,6 +62,31 @@ interface SiteSetupData {
   siteConfig: { get: { previewUrl: string | null } | null };
 }
 
+// MCP installs the matching Core release in new projects. The general CLI
+// template also supports apps pinned to Core versions without this helper.
+const VERIFIED_PAGE_SERVICE = `import { fetchAllCmssyPageSummaries } from "@cmssy/core";
+import { cmssy } from "@/cmssy.config";
+
+async function readRoutes() {
+  const read = () => fetchAllCmssyPageSummaries(cmssy, { verifyRoutes: true, retry: "build" });
+  try {
+    return await read();
+  } catch (error) {
+    // Replacing a page can change its ID without changing the route.
+    // Retry once from the beginning and still require a stable list.
+    if (!(error instanceof Error) || !error.message.includes("Published pages changed during pagination")) throw error;
+    return read();
+  }
+}
+
+export async function publishedPaths(): Promise<{ path: string[] }[]> {
+  const pages = await readRoutes();
+  return pages
+    .filter((page) => page.publishedAt)
+    .map((page) => ({ path: page.slug.split("/").filter(Boolean) }));
+}
+`;
+
 export function siteSetupFiles(cacheComponents: boolean): SiteSetupFile[] {
   const variants = new Map(
     cacheComponents
@@ -70,12 +95,13 @@ export function siteSetupFiles(cacheComponents: boolean): SiteSetupFile[] {
   );
   return NEXT_INIT_FILES.map(({ path, content }) => ({
     path,
-    content: variants.get(path) ?? content,
+    content: path === "services/pages.ts" ? VERIFIED_PAGE_SERVICE : variants.get(path) ?? content,
   }));
 }
 
 export function siteSetupSteps(cacheComponents: boolean): string[] {
   return [
+    "Use a cmssy delivery API with public.page.listPage for published paths.",
     "Start from a Next.js App Router project. Delete app/page.tsx: it would shadow the cmssy page for /.",
     cacheComponents
       ? "These files are for cacheComponents: true. Pages render per request, the cmssy reads stay cached for an hour and the revalidate webhook still expires them; an unknown path answers 200 with a noindex meta instead of 404. For ISR and a real 404, set cacheComponents: false in next.config and call get_site_setup without cacheComponents."
