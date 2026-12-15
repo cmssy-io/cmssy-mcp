@@ -1,9 +1,9 @@
+import { authorizeMediaUpload, registerMediaUpload } from "./direct-media-upload.js";
 import { putObject } from "./put-object.js";
 import { orderAnonymizationOps } from "./order-anonymization-ops.js";
 import type { CmssyApi } from "./graphql-client.js";
 import {
   LOCAL_UPLOAD_POLICY,
-  mediaTypeFromMime,
   resolveUploadSource,
   type UploadSourcePolicy,
 } from "./media-upload.js";
@@ -66,8 +66,6 @@ import {
   MODEL_DEFINITIONS_QUERY,
   MODEL_RECORDS_QUERY,
   MEDIA_ASSETS_QUERY,
-  AUTHORIZE_MEDIA_UPLOAD_MUTATION,
-  REGISTER_MEDIA_UPLOAD_MUTATION,
   UPDATE_MEDIA_MUTATION,
   MEDIA_FOLDERS_QUERY,
   CREATE_MEDIA_FOLDER_MUTATION,
@@ -130,7 +128,6 @@ import {
   RESTORE_PAGE_MUTATION,
   PATCH_BLOCK_CONTENT_MUTATION,
   SITE_CONFIG_QUERY,
-  SITE_DEFAULT_LANGUAGE_QUERY,
   BLOCK_MANIFEST_QUERY,
   CURRENT_WORKSPACE_QUERY,
   FORM_BY_ID_QUERY,
@@ -1988,62 +1985,18 @@ export function createMcpWorkspaceOps(
           input,
           uploadPolicy,
         );
-        const auth = await client.query<{
-          media: {
-            authorizeUpload: { pathname: string; uploadUrl: string };
-          };
-        }>(AUTHORIZE_MEDIA_UPLOAD_MUTATION, {
-          filename,
+        const size = bytes.byteLength;
+        const { pathname, uploadUrl } = await authorizeMediaUpload(
+          client,
+          { filename, size },
           mimeType,
-          size: bytes.byteLength,
-        });
-        const { pathname, uploadUrl } = auth.media.authorizeUpload;
-
+        );
         await putObject(uploadUrl, bytes, mimeType);
-
-        const registered = await client.query<{
-          media: {
-            upload: {
-              id: string;
-              url: string | null;
-              filename: string;
-              type: string;
-              mimeType: string | null;
-              size: number | null;
-            };
-          };
-        }>(REGISTER_MEDIA_UPLOAD_MUTATION, {
-          input: {
-            pathname,
-            filename,
-            type: mediaTypeFromMime(mimeType),
-            mimeType,
-            size: bytes.byteLength,
-            ...(input.folderId ? { folderId: input.folderId } : {}),
-            ...(input.tags?.length ? { tags: input.tags } : {}),
-          },
-        });
-        const asset = registered.media.upload;
-
-        if (input.alt) {
-          const configData = await client.query<{
-            siteConfig: { get: { defaultLanguage?: string } | null };
-          }>(SITE_DEFAULT_LANGUAGE_QUERY);
-          const locale = configData.siteConfig.get?.defaultLanguage ?? "en";
-          await client.query<{ media: { update: { id: string } | null } }>(
-            UPDATE_MEDIA_MUTATION,
-            { id: asset.id, input: { alt: { [locale]: input.alt } } },
-          );
-        }
-
-        return {
-          id: asset.id,
-          filename: asset.filename,
-          type: asset.type,
-          url: asset.url ?? null,
-          mimeType: asset.mimeType ?? null,
-          size: asset.size ?? null,
-        };
+        return registerMediaUpload(
+          client,
+          { ...input, filename, pathname, size },
+          mimeType,
+        );
       },
       listFolders: async (parentId) => {
         const res = await client.query<{

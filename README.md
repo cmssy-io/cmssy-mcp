@@ -89,6 +89,27 @@ Full policy: <https://www.cmssy.com/privacy>. Contact: contact@cmssy.com.
 - **Data retention**: the server keeps nothing after a call returns. Workspace data stays until you delete it or close your account; retention periods are in the policy.
 - **Your token**: it acts with the permissions of the member who created it. Revoke it under Dashboard > API Tokens at any time.
 
+### Large files (CMS-2523)
+
+With stdio, pass `filePath` to `upload_media`. It streams the file from disk
+and retries transient PUT failures from the start. Buffered URL downloads
+and data URLs have a 50 MiB cap. Hosted request limits can reject base64
+even earlier.
+
+For hosted MCP use a client that can PUT a local file directly to storage.
+The same organization upload limit and storage quota apply as in Media.
+
+1. Call `prepare_media_upload` with `workspace`, `filename` (for example
+   `report.pdf`) and `size` in bytes. This reserves storage for a public file.
+2. PUT the original binary file to the temporary `uploadUrl` with the returned
+   headers. Keep the URL private. Do not send API credentials to storage.
+   Retry an interrupted PUT from the start before `validUntil`.
+3. After a successful PUT, call `complete_media_upload` with the same
+   `workspace` and the fields of `registration` at the top level. Optionally
+   include `folderId`, `tags` or `alt`. Use the returned asset URL in content.
+   If the response is lost, check `list_media` before uploading again.
+
+
 ## Response shape (write tools)
 
 As of 0.6.0, most write tools accept an optional `response` arg:
@@ -147,6 +168,9 @@ On connect the server sends instructions that send an agent (v0, Lovable, Bolt, 
 
 | Tool                   | Description                        |
 | ---------------------- | ---------------------------------- |
+| `upload_media`         | Upload a local file or URL         |
+| `prepare_media_upload` | Reserve a direct PUT to storage    |
+| `complete_media_upload` | Register the uploaded file in Media |
 | `create_page`          | Create a new page                  |
 | `update_page_blocks`   | Set full blocks array on a page    |
 | `update_page_settings` | Update page metadata and SEO       |

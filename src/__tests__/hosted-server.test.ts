@@ -324,3 +324,120 @@ describe("hosted helpers (CMS-2095)", () => {
     expect(execute).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("direct Media uploads", () => {
+  const file = { filename: "report.pdf", size: 80 * 1024 * 1024 };
+  const pathname = "acme/blog/uuid-report.pdf";
+  const mimeType = "application/pdf";
+
+  it("reserves the exact size on the chosen workspace and registers only after the external PUT", async () => {
+    const { server, clients, fetchUrl } = hosted();
+    const client = await connectServer(server);
+    const query = vi.mocked(clients["acme/blog"].query);
+    const ticket = {
+      pathname,
+      uploadUrl: "https://storage.example/put",
+      validUntil: "2030-01-01T10:00:00Z",
+      maximumSizeInBytes: file.size,
+    };
+    query.mockResolvedValueOnce({ media: { authorizeUpload: ticket } });
+    const first = await client.callTool({
+      name: "prepare_media_upload",
+      arguments: { workspace: "acme/blog", ...file },
+    });
+    expect(first.isError).toBeFalsy();
+    expect(JSON.parse(text(first))).toMatchObject({
+      ...ticket,
+      method: "PUT",
+      headers: {
+        "Content-Type": mimeType,
+        "Content-Length": String(file.size),
+      },
+      registration: { ...file, pathname },
+    });
+    expect(query).toHaveBeenCalledTimes(1);
+    expect(query).toHaveBeenCalledWith(
+      expect.stringContaining("authorizeUpload"),
+      { ...file, mimeType },
+    );
+    const asset = {
+      id: "asset",
+      url: "https://assets.example/report.pdf",
+      type: "document",
+      ...file,
+      mimeType,
+    };
+    query.mockResolvedValueOnce({ media: { upload: asset } });
+    const result = await client.callTool({
+      name: "complete_media_upload",
+      arguments: {
+        workspace: "acme/blog",
+        ...JSON.parse(text(first)).registration,
+        tags: ["PDF"],
+      },
+    });
+    expect(JSON.parse(text(result))).toEqual(asset);
+    expect(query).toHaveBeenLastCalledWith(expect.stringContaining("upload("), {
+      input: { ...file, pathname, mimeType, type: "document", tags: ["PDF"] },
+    });
+    expect(clients["acme/shop"].query).not.toHaveBeenCalled();
+    expect(fetchUrl).not.toHaveBeenCalled();
+  });
+
+  it("refuses a different workspace before registration and propagates the plan refusal", async () => {
+    const { server, clients } = hosted();
+    const client = await connectServer(server);
+    const wrong = await client.callTool({
+      name: "complete_media_upload",
+      arguments: { workspace: "acme/shop", pathname, ...file },
+    });
+    expect(wrong.isError).toBe(true);
+    expect(clients["acme/shop"].query).not.toHaveBeenCalled();
+    vi.mocked(clients["acme/blog"].query).mockRejectedValueOnce(
+      new Error("File too large on free"),
+    );
+    const denied = await client.callTool({
+      name: "prepare_media_upload",
+      arguments: { workspace: "acme/blog", ...file },
+    });
+    expect(denied.isError).toBe(true);
+    expect(text(denied)).toContain("File too large on free");
+  });
+});
+
+it("reports a successful direct registration even when the alt update fails", async () => {
+  const { server, clients } = hosted();
+  const client = await connectServer(server);
+  const query = vi.mocked(clients["acme/blog"].query);
+  const asset = {
+    id: "stored",
+    filename: "image.png",
+    type: "image",
+    mimeType: "image/png",
+    size: 12,
+    url: "https://assets.example/image.png",
+  };
+  query
+    .mockResolvedValueOnce({ media: { upload: asset } })
+    .mockResolvedValueOnce({ siteConfig: { get: { defaultLanguage: "pl" } } })
+    .mockRejectedValueOnce(new Error("Edit refused"));
+  const result = await client.callTool({
+    name: "complete_media_upload",
+    arguments: {
+      workspace: "acme/blog",
+      pathname: "acme/blog/uuid-image.png",
+      filename: asset.filename,
+      size: asset.size,
+      alt: "Test",
+    },
+  });
+  expect(result.isError).toBeFalsy();
+  expect(JSON.parse(text(result))).toEqual({
+    ...asset,
+    warning: expect.stringContaining("Alt text"),
+  });
+  expect(query).toHaveBeenLastCalledWith(expect.stringContaining("update("), {
+    id: asset.id,
+    input: { alt: { pl: "Test" } },
+  });
+});
