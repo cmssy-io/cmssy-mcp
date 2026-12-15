@@ -107,20 +107,19 @@ describe("MCP operations validate against the backend SDL", () => {
 // object variable: a required field the backend adds, or one this client stops
 // sending, is invisible to `validate`. These coerce the payloads the tools
 // actually build.
+const mediaInput = {
+  pathname: "ws/8f3a1c2b-photo.png",
+  filename: "photo.png",
+  type: "image",
+  mimeType: "image/png",
+  size: 1024,
+};
 const PAYLOADS: Array<[string, string, Record<string, unknown>]> = [
+  ["UploadMediaInput", "UploadMediaInput", mediaInput],
   [
+    "UploadMediaInput with metadata",
     "UploadMediaInput",
-    "UploadMediaInput",
-    {
-      pathname: "ws/8f3a1c2b-photo.png",
-      alt: "Annual report",
-      folderId: "folder",
-      tags: ["report"],
-      filename: "photo.png",
-      type: "image",
-      mimeType: "image/png",
-      size: 1024,
-    },
+    { ...mediaInput, alt: "Annual report", folderId: "folder", tags: ["report"] },
   ],
   [
     "UpdatePageLayoutInput (region settings)",
