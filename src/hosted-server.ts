@@ -1,3 +1,4 @@
+import { createPrepareMediaUploadTool, createCompleteMediaUploadTool } from "./direct-media-upload.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { uploadMediaFromUrlTool, type AiTool } from "@cmssy/ai-tools";
@@ -49,6 +50,8 @@ export function hostedUploadPolicy(fetchUrl: FetchUrl): UploadSourcePolicy {
 }
 
 const CLIENT_BOUND_TOOLS: Record<string, (client: CmssyApi) => AiTool> = {
+  prepare_media_upload: createPrepareMediaUploadTool,
+  complete_media_upload: createCompleteMediaUploadTool,
   update_region_settings: (client) =>
     createUpdateRegionSettingsTool(client) as AiTool,
   get_site_setup: (client) => createGetSiteSetupTool(client) as AiTool,
@@ -93,7 +96,7 @@ export function createHostedServer(options: HostedServerOptions): McpServer {
     {
       ...uploadMediaFromUrlTool,
       description:
-        "Upload a file to workspace Media from a public HTTPS URL or a base64 data URL (raster images, audio, video, PDF, Word, Excel, up to 50 MB subject to request limits). For rich text, upload each image first and use the returned url as img src. Never embed base64 in post HTML.",
+        "Upload a file to workspace Media from a public HTTPS URL or a base64 data URL (raster images, audio, video, PDF, Word, Excel, up to 50 MB subject to request limits). For larger files use prepare_media_upload and complete_media_upload. For rich text, upload each image first and use the returned url as img src. Never embed base64 in post HTML.",
       inputSchema: z.strictObject({
         ...uploadMediaFromUrlTool.inputSchema.shape,
         url: z.url().describe("Public HTTPS URL or data:<mime-type>;base64,<encoded bytes>"),

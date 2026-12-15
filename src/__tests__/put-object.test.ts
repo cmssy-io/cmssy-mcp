@@ -66,3 +66,20 @@ describe("putObject", () => {
     expect(fetchImpl).toHaveBeenCalledTimes(3);
   });
 });
+
+it("closes every file attempt even when fetch rejects with the stream locked", async () => {
+  const close = vi.fn(async () => {});
+  const source = {
+    byteLength: 1,
+    stream: () => ({ body: new ReadableStream<Uint8Array>(), close }),
+  };
+  const broken = vi.fn(async (_url: unknown, init?: RequestInit) => {
+    if (init?.body instanceof ReadableStream) init.body.getReader();
+    throw Error("offline");
+  });
+  await expect(
+    putObject("https://storage.example/put", source, "image/png", broken),
+  ).rejects.toThrow("offline");
+  expect(broken).toHaveBeenCalledTimes(3);
+  expect(close).toHaveBeenCalledTimes(3);
+});

@@ -1,3 +1,4 @@
+import { createPrepareMediaUploadTool, createCompleteMediaUploadTool } from "./direct-media-upload.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CmssyApi } from "./graphql-client.js";
 import { PACKAGE_VERSION } from "./package-version.js";
@@ -188,6 +189,8 @@ export function toolCatalogue(client: CmssyApi, uploadTool: AiTool): AiTool[] {
     getWorkspaceInfoTool,
     listMediaTool,
     uploadTool,
+    createPrepareMediaUploadTool(client),
+    createCompleteMediaUploadTool(client),
     listMediaFoldersTool,
     createMediaFolderTool,
     updateMediaFolderTool,
@@ -379,7 +382,10 @@ export function createServer(client: CmssyApi) {
   );
 
   const sharedOps = createMcpWorkspaceOps(client);
-  for (const tool of toolCatalogue(client, uploadMediaTool)) {
+  for (const tool of toolCatalogue(client, {
+    ...uploadMediaTool,
+    description: "Stream a local filePath into public Media up to the organization limit. URL and base64 sources are limited to 50 MiB and request limits. Use the resulting asset url in content.",
+  })) {
     bindSharedTool(server, tool, sharedOps);
   }
 

@@ -1,19 +1,20 @@
-import { mkdtemp, symlink, truncate, writeFile } from "node:fs/promises";
+import { rm, mkdtemp, symlink, truncate, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const { readFileSpy } = vi.hoisted(() => ({ readFileSpy: vi.fn() }));
+const { openSpy } = vi.hoisted(() => ({ openSpy: vi.fn() }));
 vi.mock("node:fs/promises", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:fs/promises")>();
-  readFileSpy.mockImplementation(actual.readFile);
-  return { ...actual, readFile: readFileSpy };
+  openSpy.mockImplementation(actual.open);
+  return { ...actual, open: openSpy };
 });
 import {
   mediaTypeFromMime,
   mimeFromFilename,
   resolveUploadSource,
 } from "../media-upload.js";
+import { putObject } from "../put-object.js";
 import { UploadUrlRefusedError } from "../upload-fetch.js";
 
 function fetchResponding(init: {
@@ -63,7 +64,8 @@ describe("resolveUploadSource - filePath", () => {
 
     expect(result.filename).toBe("mark.svg");
     expect(result.mimeType).toBe("image/svg+xml");
-    expect(result.bytes.toString()).toBe("<svg/>");
+    if (Buffer.isBuffer(result.bytes)) throw Error("not streamed");
+    expect(await new Response(result.bytes.stream().body).text()).toBe("<svg/>");
   });
 
   it("lets the filename rename the file, keeping its type", async () => {
@@ -115,27 +117,79 @@ describe("resolveUploadSource - filePath", () => {
     await writeFile(join(dir, "original.png"), "png-bytes");
     await symlink(join(dir, "original.png"), join(dir, "alias.png"));
 
-    const result = await resolveUploadSource({ filePath: join(dir, "alias.png") });
+    const result = await resolveUploadSource({
+      filePath: join(dir, "alias.png"),
+    });
 
-    expect(result.bytes.toString()).toBe("png-bytes");
+    if (Buffer.isBuffer(result.bytes)) throw Error("not streamed");
+    expect(await new Response(result.bytes.stream().body).text()).toBe("png-bytes");
+  });
+
+  it("streams a file above 50 MiB with a fresh body for each PUT attempt", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "cmssy-upload-"));
+    const filePath = join(dir, "big.pdf");
+    const size = 51 * 1024 * 1024;
+    try {
+      await writeFile(filePath, "%PDF");
+      await truncate(filePath, size);
+      const file = await resolveUploadSource({ filePath });
+      const totals: number[] = [];
+      const send = async (_url: unknown, init?: RequestInit) => {
+        expect(new Headers(init?.headers).get("Content-Length")).toBe(
+          String(size),
+        );
+        const body = init?.body;
+        if (!(body instanceof ReadableStream)) throw Error("not streamed");
+        let total = 0;
+        const reader = body.getReader();
+        for (;;) {
+          const chunk = await reader.read();
+          if (chunk.done) break;
+          if (!total)
+            expect(Buffer.from(chunk.value).subarray(0, 4).toString()).toBe(
+              "%PDF",
+            );
+          total += chunk.value.length;
+          if (!totals.length) {
+            await reader.cancel();
+            break;
+          }
+        }
+        totals.push(total);
+        return new Response(null, { status: totals.length === 1 ? 503 : 200 });
+      };
+      await putObject(
+        "https://storage.example/put",
+        file.bytes,
+        file.mimeType,
+        send,
+      );
+      expect(totals[0]).toBeLessThan(size);
+      expect(totals[1]).toBe(size);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 
   it("refuses an oversize file from its size, before reading it", async () => {
     const dir = await mkdtemp(join(tmpdir(), "cmssy-upload-"));
     const filePath = join(dir, "huge.mov");
     await writeFile(filePath, "");
-    await truncate(filePath, 50 * 1024 * 1024 + 1);
-    readFileSpy.mockClear();
+    await truncate(filePath, 2147483648);
+    openSpy.mockClear();
 
     await expect(resolveUploadSource({ filePath })).rejects.toThrow(
-      "the upload limit is 50MB",
+      "exceeds the upload size supported by the API",
     );
-    expect(readFileSpy).not.toHaveBeenCalled();
+    expect(openSpy).not.toHaveBeenCalled();
   });
 
   it("refuses a file without a media extension before reading it (CMS-2341)", async () => {
     await expect(
-      resolveUploadSource({ filePath: "/nope/.ssh/id_rsa", filename: "key.png" }),
+      resolveUploadSource({
+        filePath: "/nope/.ssh/id_rsa",
+        filename: "key.png",
+      }),
     ).rejects.toThrow("Cannot infer a mime type");
   });
 
@@ -230,10 +284,15 @@ describe("resolveUploadSource - url", () => {
   });
 
   it("names the refusal when the connection is refused for its resolved address (CMS-2341)", async () => {
-    const refusal = new UploadUrlRefusedError("uploads.example.com", "it resolves to 10.0.0.1");
+    const refusal = new UploadUrlRefusedError(
+      "uploads.example.com",
+      "it resolves to 10.0.0.1",
+    );
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockRejectedValue(new TypeError("fetch failed", { cause: refusal })),
+      vi
+        .fn()
+        .mockRejectedValue(new TypeError("fetch failed", { cause: refusal })),
     );
 
     await expect(
@@ -242,7 +301,9 @@ describe("resolveUploadSource - url", () => {
   });
 
   it("passes other network errors on as they are", async () => {
-    const failure = new TypeError("fetch failed", { cause: new Error("ECONNRESET") });
+    const failure = new TypeError("fetch failed", {
+      cause: new Error("ECONNRESET"),
+    });
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(failure));
 
     await expect(
@@ -391,4 +452,38 @@ describe("embedded files", () => {
       await expect(resolveUploadSource({ url })).rejects.toThrow("Invalid embedded file");
     },
   );
+});
+
+it("refuses an unreadable local file before reserving storage", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "cmssy-upload-"));
+  const filePath = join(dir, "unreadable.pdf");
+  try {
+    await writeFile(filePath, "%PDF");
+    openSpy.mockRejectedValueOnce(new Error("EACCES"));
+    await expect(resolveUploadSource({ filePath })).rejects.toThrow("EACCES");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+it("rejects a same-size in-place edit after the first read", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "cmssy-upload-"));
+  const filePath = join(dir, "changing.pdf");
+  try {
+    await writeFile(filePath, Buffer.alloc(4 * 1024 * 1024));
+    const { bytes } = await resolveUploadSource({ filePath });
+    if (Buffer.isBuffer(bytes)) throw Error("not streamed");
+    const reader = bytes.stream().body.getReader();
+    expect((await reader.read()).done).toBe(false);
+    await writeFile(filePath, Buffer.alloc(bytes.byteLength, 1));
+    await expect(
+      (async () => {
+        while (!(await reader.read()).done) {
+          /* consume the remaining body */
+        }
+      })(),
+    ).rejects.toThrow("File changed");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });

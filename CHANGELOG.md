@@ -1,5 +1,11 @@
 # @cmssy/mcp-server
 
+## 0.158.0
+
+- Upload large files directly to Media with `prepare_media_upload` and
+  `complete_media_upload`. Local `upload_media` streams files from disk.
+  The organization plan determines the direct upload limit (CMS-2523).
+
 ## 0.157.0
 
 - Next.js projects scaffolded by MCP now follow `public.page.listPage`

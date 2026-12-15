@@ -1,3 +1,4 @@
+import type { StreamedFile } from "./media-upload.js";
 const RETRYABLE_STATUS = new Set([408, 429, 500, 502, 503, 504]);
 const ATTEMPTS = 3;
 const BASE_DELAY_MS = 300;
@@ -22,7 +23,7 @@ async function describe(response: Response): Promise<string> {
 
 export async function putObject(
   url: string,
-  bytes: Uint8Array,
+  bytes: Uint8Array | StreamedFile,
   contentType: string,
   fetchImpl: typeof fetch = fetch,
 ): Promise<void> {
@@ -31,11 +32,28 @@ export async function putObject(
   for (let attempt = 1; attempt <= ATTEMPTS; attempt += 1) {
     let response: Response;
     try {
-      response = await fetchImpl(url, {
+      const init: RequestInit & { duplex?: "half" } = {
         method: "PUT",
         headers: { "Content-Type": contentType },
-        body: bytes,
-      });
+        redirect: "error",
+      };
+      if (bytes instanceof Uint8Array) {
+        response = await fetchImpl(url, { ...init, body: bytes });
+      } else {
+        const stream = bytes.stream();
+        try {
+          init.duplex = "half";
+          init.body = stream.body;
+          init.headers = {
+            "Content-Type": contentType,
+            "Content-Length": String(bytes.byteLength),
+          };
+          response = await fetchImpl(url, init);
+        } finally {
+          // Fetch can reject without cancelling a locked request body.
+          await stream.close();
+        }
+      }
     } catch (error) {
       last = causeOf(error);
       if (attempt === ATTEMPTS) break;

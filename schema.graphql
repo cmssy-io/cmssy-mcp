@@ -3001,7 +3001,17 @@ type MediaListResponse {
 }
 
 type MediaMutations {
-  authorizeUpload(filename: String!, mimeType: String!, size: Int!, visibility: String): AuthorizeMediaUploadPayload!
+  authorizeUpload(
+    filename: String!
+    mimeType: String!
+    size: Int!
+
+    """
+    Sign a temporary private key. Registration copies the file to a separate public key.
+    """
+    staged: Boolean
+    visibility: String
+  ): AuthorizeMediaUploadPayload!
 
   """
   Adds and removes tags across many assets. Tags are added and removed rather than replaced, because a bulk replace would wipe whatever each asset carried of its own.
@@ -3116,6 +3126,7 @@ type MemberAuthConfig {
 input MemberAuthConfigInput {
   afterLoginUrl: String
   afterLogoutUrl: String
+  allowRegistration: Boolean @deprecated(reason: "Never enforced: siteMember.register ignores it. Close sign-up on the accounts model instead - ModelAuthConfig.registration = closed.")
   enabled: Boolean
   loginButtonLabel: JSON
   loginUrl: String
@@ -8655,6 +8666,7 @@ input UpdateWorkspaceRoleInput {
 }
 
 input UploadMediaInput {
+  alt: String
   duration: Float
   filename: String!
   folderId: String

@@ -1,10 +1,10 @@
-import { readFile, realpath, stat } from "node:fs/promises";
+import { constants, type Stats } from "node:fs";
+import { open, realpath, stat } from "node:fs/promises";
 import { basename } from "node:path";
 import type { MediaUploadInput } from "@cmssy/ai-tools";
 import { guardedFetch } from "./upload-fetch.js";
 
-// Client-side mirror of the backend cap (apps/backend/src/lib/media-mime-types.ts)
-// so oversize sources fail with a friendly error before any network call.
+// Only URL and base64 inputs are buffered. Direct uploads use the plan limit.
 export const MAX_UPLOAD_SIZE = 50 * 1024 * 1024;
 export const MAX_UPLOAD_SIZE_MB = MAX_UPLOAD_SIZE / (1024 * 1024);
 
@@ -32,7 +32,9 @@ const MIME_BY_EXTENSION: Record<string, string> = {
 
 export function mimeFromFilename(filename: string): string | undefined {
   const extension = filename.split(".").pop()?.toLowerCase();
-  return extension ? MIME_BY_EXTENSION[extension] : undefined;
+  return extension && Object.hasOwn(MIME_BY_EXTENSION, extension)
+    ? MIME_BY_EXTENSION[extension]
+    : undefined;
 }
 
 export function mediaTypeFromMime(
@@ -44,8 +46,13 @@ export function mediaTypeFromMime(
   return "document";
 }
 
+export interface StreamedFile {
+  byteLength: number;
+  stream(): { body: ReadableStream<Uint8Array>; close(): Promise<void> };
+}
+
 export interface ResolvedUpload {
-  bytes: Buffer;
+  bytes: Buffer | StreamedFile;
   filename: string;
   mimeType: string;
 }
@@ -91,23 +98,80 @@ async function resolveFromFile(
       `"${filePath}" links to "${target}", which is not a file of the same type`,
     );
   }
-  let bytes: Buffer;
+  const info = await stat(target);
+  if (!info.isFile()) throw new Error("Expected a regular file");
+  if (!info.size) throw new Error(`File "${filePath}" is empty`);
+  if (info.size > 2147483647)
+    throw new Error("File exceeds the upload size supported by the API");
+  // Check read permission before the API reserves the organization's quota.
+  const probe = await open(target, READ_FLAGS);
   try {
-    const { size } = await stat(target);
-    if (size > MAX_UPLOAD_SIZE) {
-      throw new Error(
-        `it is ${Math.round(size / (1024 * 1024))}MB - the upload limit is ${MAX_UPLOAD_SIZE_MB}MB`,
-      );
-    }
-    bytes = await readFile(target);
-  } catch (err) {
-    throw new Error(
-      `Cannot read file "${filePath}": ${err instanceof Error ? err.message : String(err)}`,
-      { cause: err },
-    );
+    assertUnchanged(await probe.stat(), info);
+  } finally {
+    await probe.close();
   }
-  assertSize(bytes, `File "${filePath}"`);
-  return { bytes, filename, mimeType };
+  return {
+    bytes: {
+      byteLength: info.size,
+      stream: () => fileStream(target, info),
+    },
+    filename,
+    mimeType,
+  };
+}
+
+const READ_FLAGS =
+  constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK;
+
+function assertUnchanged(current: Stats, expected: Stats) {
+  if (
+    current.ino !== expected.ino ||
+    current.dev !== expected.dev ||
+    current.size !== expected.size ||
+    current.mtimeMs !== expected.mtimeMs ||
+    current.ctimeMs !== expected.ctimeMs
+  ) {
+    throw new Error("File changed after upload preparation");
+  }
+}
+
+function fileStream(path: string, info: Stats) {
+  const chunks = readChunks(path, info);
+  const close = async () => {
+    await chunks.return(undefined);
+  };
+  const body = new ReadableStream<Uint8Array>(
+    {
+      async pull(controller) {
+        const chunk = await chunks.next();
+        if (chunk.done) controller.close();
+        else controller.enqueue(chunk.value);
+      },
+      cancel: close,
+    },
+    { highWaterMark: 0 },
+  );
+  return { body, close };
+}
+
+// A retry must read the same file from byte zero, even after a partial send.
+async function* readChunks(path: string, expected: Stats) {
+  const file = await open(path, READ_FLAGS);
+  try {
+    assertUnchanged(await file.stat(), expected);
+    let remaining = expected.size;
+    while (remaining > 0) {
+      const buffer = Buffer.allocUnsafe(Math.min(256 * 1024, remaining));
+      const { bytesRead } = await file.read(buffer);
+      if (!bytesRead) throw new Error("Unexpected end of file");
+      remaining -= bytesRead;
+      // Withhold the final chunk until the complete read has been verified.
+      if (remaining === 0) assertUnchanged(await file.stat(), expected);
+      yield buffer.subarray(0, bytesRead);
+    }
+  } finally {
+    await file.close();
+  }
 }
 
 function tooLarge(source: string): Error {

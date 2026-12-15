@@ -215,16 +215,6 @@ export const SITE_CONFIG_QUERY = `
   }
 `;
 
-export const SITE_DEFAULT_LANGUAGE_QUERY = `
-  query SiteDefaultLanguage {
-    siteConfig {
-      get {
-        defaultLanguage
-      }
-    }
-  }
-`;
-
 export const UPDATE_CART_CONFIG_MUTATION = `
   mutation UpdateCartConfig($input: CartConfigInput!) {
     siteConfig {
@@ -344,7 +334,7 @@ export const MEDIA_ASSETS_QUERY = `
 export const AUTHORIZE_MEDIA_UPLOAD_MUTATION = `
   mutation AuthorizeMediaUpload($filename: String!, $mimeType: String!, $size: Int!) {
     media {
-      authorizeUpload(filename: $filename, mimeType: $mimeType, size: $size) {
+      authorizeUpload(filename: $filename, mimeType: $mimeType, size: $size, staged: true) {
         pathname
         uploadUrl
         validUntil
