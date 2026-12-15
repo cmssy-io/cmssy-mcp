@@ -65,7 +65,7 @@ describe("resolveUploadSource - filePath", () => {
     expect(result.filename).toBe("mark.svg");
     expect(result.mimeType).toBe("image/svg+xml");
     if (Buffer.isBuffer(result.bytes)) throw Error("not streamed");
-    expect(await new Response(result.bytes.stream()).text()).toBe("<svg/>");
+    expect(await new Response(result.bytes.stream().body).text()).toBe("<svg/>");
   });
 
   it("lets the filename rename the file, keeping its type", async () => {
@@ -122,7 +122,7 @@ describe("resolveUploadSource - filePath", () => {
     });
 
     if (Buffer.isBuffer(result.bytes)) throw Error("not streamed");
-    expect(await new Response(result.bytes.stream()).text()).toBe("png-bytes");
+    expect(await new Response(result.bytes.stream().body).text()).toBe("png-bytes");
   });
 
   it("streams a file above 50 MiB with a fresh body for each PUT attempt", async () => {
@@ -452,4 +452,38 @@ describe("embedded files", () => {
       await expect(resolveUploadSource({ url })).rejects.toThrow("Invalid embedded file");
     },
   );
+});
+
+it("refuses an unreadable local file before reserving storage", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "cmssy-upload-"));
+  const filePath = join(dir, "unreadable.pdf");
+  try {
+    await writeFile(filePath, "%PDF");
+    openSpy.mockRejectedValueOnce(new Error("EACCES"));
+    await expect(resolveUploadSource({ filePath })).rejects.toThrow("EACCES");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+it("rejects a same-size in-place edit after the first read", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "cmssy-upload-"));
+  const filePath = join(dir, "changing.pdf");
+  try {
+    await writeFile(filePath, Buffer.alloc(4 * 1024 * 1024));
+    const { bytes } = await resolveUploadSource({ filePath });
+    if (Buffer.isBuffer(bytes)) throw Error("not streamed");
+    const reader = bytes.stream().body.getReader();
+    expect((await reader.read()).done).toBe(false);
+    await writeFile(filePath, Buffer.alloc(bytes.byteLength, 1));
+    await expect(
+      (async () => {
+        while (!(await reader.read()).done) {
+          /* consume the remaining body */
+        }
+      })(),
+    ).rejects.toThrow("File changed");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });

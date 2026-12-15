@@ -357,7 +357,7 @@ describe("direct Media uploads", () => {
     });
     expect(query).toHaveBeenCalledTimes(1);
     expect(query).toHaveBeenCalledWith(
-      expect.stringContaining("authorizeUpload"),
+      expect.stringContaining("staged: true"),
       { ...file, mimeType },
     );
     const asset = {
@@ -405,7 +405,7 @@ describe("direct Media uploads", () => {
   });
 });
 
-it("reports a successful direct registration even when the alt update fails", async () => {
+it("uses the canonical workspace id and registers alt in the same mutation", async () => {
   const { server, clients } = hosted();
   const client = await connectServer(server);
   const query = vi.mocked(clients["acme/blog"].query);
@@ -417,27 +417,23 @@ it("reports a successful direct registration even when the alt update fails", as
     size: 12,
     url: "https://assets.example/image.png",
   };
-  query
-    .mockResolvedValueOnce({ media: { upload: asset } })
-    .mockResolvedValueOnce({ siteConfig: { get: { defaultLanguage: "pl" } } })
-    .mockRejectedValueOnce(new Error("Edit refused"));
+  query.mockResolvedValueOnce({ media: { upload: asset } });
+  const workspaceId = "ABCDEF0123456789ABCDEF01";
+  clients["acme/blog"] = { ...clients["acme/blog"], workspaceId };
   const result = await client.callTool({
     name: "complete_media_upload",
     arguments: {
       workspace: "acme/blog",
-      pathname: "acme/blog/uuid-image.png",
+      pathname: workspaceId.toLowerCase() + "/uuid-image.png",
       filename: asset.filename,
       size: asset.size,
       alt: "Test",
     },
   });
   expect(result.isError).toBeFalsy();
-  expect(JSON.parse(text(result))).toEqual({
-    ...asset,
-    warning: expect.stringContaining("Alt text"),
-  });
-  expect(query).toHaveBeenLastCalledWith(expect.stringContaining("update("), {
-    id: asset.id,
-    input: { alt: { pl: "Test" } },
+  expect(JSON.parse(text(result))).toEqual(asset);
+  expect(query).toHaveBeenCalledTimes(1);
+  expect(query).toHaveBeenCalledWith(expect.stringContaining("upload("), {
+    input: expect.objectContaining({ alt: "Test" }),
   });
 });

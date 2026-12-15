@@ -5,8 +5,6 @@ import { mediaTypeFromMime, mimeFromFilename } from "./media-upload.js";
 import {
   AUTHORIZE_MEDIA_UPLOAD_MUTATION,
   REGISTER_MEDIA_UPLOAD_MUTATION,
-  SITE_DEFAULT_LANGUAGE_QUERY,
-  UPDATE_MEDIA_MUTATION,
 } from "./queries.js";
 
 const fileSchema = z.strictObject({
@@ -45,7 +43,6 @@ interface Asset extends FileDetails {
   url: string | null;
   type: string;
   mimeType: string | null;
-  warning?: string;
 }
 
 function directMime(filename: string): string {
@@ -85,34 +82,13 @@ export async function registerMediaUpload(
         size,
         mimeType,
         type: mediaTypeFromMime(mimeType),
+        ...(alt ? { alt } : {}),
         ...(folderId ? { folderId } : {}),
         ...(tags?.length ? { tags } : {}),
       },
     },
   );
-  const asset = media.upload;
-  if (!alt) return asset;
-  // Registration committed already. Retrying it cannot repair a metadata failure.
-  try {
-    const config = await client.query<{
-      siteConfig: { get: { defaultLanguage?: string } | null };
-    }>(SITE_DEFAULT_LANGUAGE_QUERY);
-    const locale = config.siteConfig.get?.defaultLanguage ?? "en";
-    const updated = await client.query<{
-      media: { update: { id: string } | null };
-    }>(UPDATE_MEDIA_MUTATION, {
-      id: asset.id,
-      input: { alt: { [locale]: alt } },
-    });
-    if (updated.media.update) return asset;
-  } catch {
-    // Return the committed asset with guidance below.
-  }
-  return {
-    ...asset,
-    warning:
-      "Uploaded. Alt text was not confirmed. Check it in Media before retrying the metadata edit.",
-  };
+  return media.upload;
 }
 
 export function createPrepareMediaUploadTool(
@@ -152,7 +128,7 @@ export function createCompleteMediaUploadTool(
     requiredPermissions: ["media:upload"],
     execute: async (input) => {
       if (
-        !input.pathname.startsWith(client.workspaceId + "/") ||
+        !input.pathname.startsWith(client.workspaceId.toLowerCase() + "/") ||
         !/^[a-zA-Z0-9_-][a-zA-Z0-9._-]*$/.test(
           input.pathname.slice(client.workspaceId.length + 1),
         )

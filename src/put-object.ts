@@ -36,18 +36,24 @@ export async function putObject(
         method: "PUT",
         headers: { "Content-Type": contentType },
         redirect: "error",
-        ...(bytes instanceof Uint8Array
-          ? { body: bytes }
-          : {
-              duplex: "half",
-              body: bytes.stream(),
-              headers: {
-                "Content-Type": contentType,
-                "Content-Length": String(bytes.byteLength),
-              },
-            }),
       };
-      response = await fetchImpl(url, init);
+      if (bytes instanceof Uint8Array) {
+        response = await fetchImpl(url, { ...init, body: bytes });
+      } else {
+        const stream = bytes.stream();
+        try {
+          init.duplex = "half";
+          init.body = stream.body;
+          init.headers = {
+            "Content-Type": contentType,
+            "Content-Length": String(bytes.byteLength),
+          };
+          response = await fetchImpl(url, init);
+        } finally {
+          // Fetch can reject without cancelling a locked request body.
+          await stream.close();
+        }
+      }
     } catch (error) {
       last = causeOf(error);
       if (attempt === ATTEMPTS) break;

@@ -1,5 +1,4 @@
 import { constants, type Stats } from "node:fs";
-import { Readable } from "node:stream";
 import { open, realpath, stat } from "node:fs/promises";
 import { basename } from "node:path";
 import type { MediaUploadInput } from "@cmssy/ai-tools";
@@ -49,7 +48,7 @@ export function mediaTypeFromMime(
 
 export interface StreamedFile {
   byteLength: number;
-  stream(): ReadableStream<Uint8Array>;
+  stream(): { body: ReadableStream<Uint8Array>; close(): Promise<void> };
 }
 
 export interface ResolvedUpload {
@@ -104,42 +103,70 @@ async function resolveFromFile(
   if (!info.size) throw new Error(`File "${filePath}" is empty`);
   if (info.size > 2147483647)
     throw new Error("File exceeds the upload size supported by the API");
+  // Check read permission before the API reserves the organization's quota.
+  const probe = await open(target, READ_FLAGS);
+  try {
+    assertUnchanged(await probe.stat(), info);
+  } finally {
+    await probe.close();
+  }
   return {
     bytes: {
       byteLength: info.size,
-      stream: () =>
-        Readable.toWeb(
-          Readable.from(readChunks(target, info), { objectMode: false }),
-          { strategy: { highWaterMark: 1 } },
-        ) as ReadableStream<Uint8Array>,
+      stream: () => fileStream(target, info),
     },
     filename,
     mimeType,
   };
 }
 
+const READ_FLAGS =
+  constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK;
+
+function assertUnchanged(current: Stats, expected: Stats) {
+  if (
+    current.ino !== expected.ino ||
+    current.dev !== expected.dev ||
+    current.size !== expected.size ||
+    current.mtimeMs !== expected.mtimeMs ||
+    current.ctimeMs !== expected.ctimeMs
+  ) {
+    throw new Error("File changed after upload preparation");
+  }
+}
+
+function fileStream(path: string, info: Stats) {
+  const chunks = readChunks(path, info);
+  const close = async () => {
+    await chunks.return(undefined);
+  };
+  const body = new ReadableStream<Uint8Array>(
+    {
+      async pull(controller) {
+        const chunk = await chunks.next();
+        if (chunk.done) controller.close();
+        else controller.enqueue(chunk.value);
+      },
+      cancel: close,
+    },
+    { highWaterMark: 0 },
+  );
+  return { body, close };
+}
+
 // A retry must read the same file from byte zero, even after a partial send.
 async function* readChunks(path: string, expected: Stats) {
-  const file = await open(
-    path,
-    constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
-  );
+  const file = await open(path, READ_FLAGS);
   try {
-    const current = await file.stat();
-    if (
-      current.ino !== expected.ino ||
-      current.dev !== expected.dev ||
-      current.size !== expected.size ||
-      current.mtimeMs !== expected.mtimeMs
-    ) {
-      throw new Error("File changed after upload preparation");
-    }
+    assertUnchanged(await file.stat(), expected);
     let remaining = expected.size;
     while (remaining > 0) {
       const buffer = Buffer.allocUnsafe(Math.min(256 * 1024, remaining));
       const { bytesRead } = await file.read(buffer);
       if (!bytesRead) throw new Error("Unexpected end of file");
       remaining -= bytesRead;
+      // Withhold the final chunk until the complete read has been verified.
+      if (remaining === 0) assertUnchanged(await file.stat(), expected);
       yield buffer.subarray(0, bytesRead);
     }
   } finally {

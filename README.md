@@ -98,6 +98,9 @@ even earlier.
 
 For hosted MCP use a client that can PUT a local file directly to storage.
 The same organization upload limit and storage quota apply as in Media.
+Version 0.158.0 requires an API with staged Media authorization and initial alt text.
+The temporary PUT targets private storage. Registration copies the file
+to a distinct public key and sets alt text in the site default language.
 
 1. Call `prepare_media_upload` with `workspace`, `filename` (for example
    `report.pdf`) and `size` in bytes. This reserves storage for a public file.
