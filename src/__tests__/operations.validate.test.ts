@@ -113,6 +113,9 @@ const PAYLOADS: Array<[string, string, Record<string, unknown>]> = [
     "UploadMediaInput",
     {
       pathname: "ws/8f3a1c2b-photo.png",
+      alt: "Annual report",
+      folderId: "folder",
+      tags: ["report"],
       filename: "photo.png",
       type: "image",
       mimeType: "image/png",
