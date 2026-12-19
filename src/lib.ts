@@ -8,6 +8,7 @@ export {
 } from "./hosted-server.js";
 export {
   CmssyClient,
+  graphqlErrorMessage,
   createCmssyApi,
   type CmssyApi,
   type GraphqlExecute,

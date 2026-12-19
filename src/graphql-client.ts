@@ -38,6 +38,15 @@ function unwrapType(type: TypeRef): { name: string | null; kind: string } {
     : { name: null, kind: "SCALAR" };
 }
 
+/** Shared by the HTTP client and hosted GraphQL executor before extensions are lost. */
+export function graphqlErrorMessage(
+  errors: Array<{ message: string; extensions?: Record<string, unknown> }>,
+): string {
+  return errors
+    .map((e) => draftConflictMessage(e.extensions) ?? e.message)
+    .join("; ");
+}
+
 export type GraphqlExecute = <T>(
   query: string,
   variables?: Record<string, unknown>,
@@ -110,6 +119,19 @@ export class CmssyClient implements CmssyApi {
     });
 
     if (!res.ok) {
+      // Some GraphQL servers use 400 for schema validation failures.
+      if (res.status === 400) {
+        const body = await res.json().catch(() => null) as { errors?: unknown } | null;
+        if (
+          Array.isArray(body?.errors) &&
+          body.errors.length &&
+          body.errors.every(
+            (e: unknown) =>
+              typeof (e as { message?: unknown } | null)?.message === "string",
+          )
+        )
+          throw new Error(graphqlErrorMessage(body.errors));
+      }
       throw new Error(`HTTP ${res.status}: ${res.statusText}`);
     }
 
@@ -119,7 +141,7 @@ export class CmssyClient implements CmssyApi {
     };
 
     if (json.errors?.length) {
-      throw new Error(json.errors.map((e) => draftConflictMessage(e.extensions) ?? e.message).join("; "));
+      throw new Error(graphqlErrorMessage(json.errors));
     }
 
     if (!json.data) {

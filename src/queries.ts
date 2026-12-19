@@ -1050,10 +1050,7 @@ export const DELETE_FORM_SUBMISSION_MUTATION = `
 // ─── Model Queries ───────────────────────────────────────────
 
 const MODEL_DEFINITION_FRAGMENT = `
-  drafts
-  draftFieldKeys
   id
-  workspaceId
   name
   slug
   description
@@ -1091,9 +1088,7 @@ const MODEL_DEFINITION_FRAGMENT = `
   company { enabled }
   uniqueFields
   urlPattern
-  createdAt
   updatedAt
-  createdBy
   recordCount
 `;
 
@@ -1159,10 +1154,23 @@ const MODEL_AUTH_EMAIL_SELECTION = `
   }
 `;
 
+export const LEGACY_MODEL_DEFINITION_BY_ID_QUERY = `
+  query ModelDefinition($id: ID!) {
+    model {
+      get(id: $id) {
+        ${MODEL_DEFINITION_FRAGMENT}
+        ${MODEL_AUTH_EMAIL_SELECTION}
+      }
+    }
+  }
+`;
+
 export const MODEL_DEFINITION_BY_ID_QUERY = `
   query ModelDefinition($id: ID!) {
     model {
       get(id: $id) {
+        drafts
+        draftFieldKeys
         ${MODEL_DEFINITION_FRAGMENT}
         ${MODEL_AUTH_EMAIL_SELECTION}
       }
@@ -1219,14 +1227,28 @@ const PRODUCT_CURRENCY_PRICES_FRAGMENT = `
   }
 `;
 
-export const MODEL_RECORD_BY_ID_QUERY = `
+export const LEGACY_MODEL_RECORD_BY_ID_QUERY = `
   query ModelRecord($id: ID!) {
     record {
       get(id: $id) {
         ${MODEL_RECORD_FRAGMENT}
+        published
+        publicUrl
+        ${COMPANY_VAT_FRAGMENT}
+        ${PRODUCT_CURRENCY_PRICES_FRAGMENT}
+      }
+    }
+  }
+`;
+
+export const MODEL_RECORD_BY_ID_QUERY = `
+  query ModelRecord($id: ID!) {
+    record {
+      get(id: $id) {
         draft
         draftRev
         hasDraft
+        ${MODEL_RECORD_FRAGMENT}
         published
         publicUrl
         ${COMPANY_VAT_FRAGMENT}
