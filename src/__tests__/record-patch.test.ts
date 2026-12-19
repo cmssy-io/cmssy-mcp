@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { createMcpWorkspaceOps } from "../ai-tools-ops.js";
-import type { CmssyClient } from "../graphql-client.js";
+import { CmssyClient } from "../graphql-client.js";
 
 interface Sent {
   document: string;
@@ -196,4 +196,146 @@ describe("record visibility (CMS-2145)", () => {
 
     expect((await ops.models.getRecord(RECORD_ID))?.published).toBe(false);
   });
+});
+
+describe("record drafts", () => {
+  it("reads pending fields separately from live data and revision", async () => {
+    const draft = { skuLabel: "pending" };
+    const { client, sent } = clientAnswering([
+      {
+        record: {
+          get: {
+            ...storedRecord.record.get,
+            draft,
+            draftRev: 7,
+            hasDraft: true,
+          },
+        },
+      },
+    ]);
+    expect(
+      await createMcpWorkspaceOps(client).models.getRecord(RECORD_ID),
+    ).toMatchObject({
+      draft,
+      draftRev: 7,
+      hasDraft: true,
+      data: storedRecord.record.get.data,
+    });
+    expect(sent[0]!.document).toContain("draftRev");
+  });
+
+  it.each(["saveDraft", "publishDraft", "discardDraft"] as const)(
+    "sends only %s with the observed revision",
+    async (action) => {
+      const ack = {
+        id: RECORD_ID,
+        hasDraft: action === "saveDraft",
+        draftRev: 8,
+        published: false,
+      };
+      const { client, sent } = clientAnswering([{ record: { [action]: ack } }]);
+      const target = { recordId: RECORD_ID, expectedDraftRev: 7 };
+      const patch = { data: { title: "next" }, expectedBase: { title: "old" } };
+      const result = await createMcpWorkspaceOps(
+        client,
+      ).models.changeRecordDraft(
+        action === "saveDraft"
+          ? { action, ...target, ...patch }
+          : { action, ...target },
+      );
+      expect(result).toEqual(ack);
+      expect(sent).toHaveLength(1);
+      expect(sent[0]!.document).toContain(action + "(");
+      expect(sent[0]!.variables).toEqual({
+        id: RECORD_ID,
+        expectedDraftRev: 7,
+        ...(action === "saveDraft" ? patch : {}),
+      });
+    },
+  );
+});
+
+it("reports draft conflict keys without returning concurrent values", async () => {
+  vi.stubGlobal("fetch", async () =>
+    Response.json({
+      errors: [
+        {
+          message: "Record draft conflict",
+          extensions: {
+            code: "VERSION_CONFLICT",
+            expectedDraftRev: 4,
+            fields: ["title"],
+            data: { title: "private live value" },
+          },
+        },
+      ],
+    }),
+  );
+  try {
+    const ops = createMcpWorkspaceOps(
+      new CmssyClient("https://example.test", "test", MODEL_ID),
+    );
+    const result = ops.models.changeRecordDraft({
+      recordId: RECORD_ID,
+      action: "publishDraft",
+      expectedDraftRev: 4,
+    });
+    await expect(result).rejects.toThrow(/VERSION_CONFLICT.*4.*title/);
+    await expect(result).rejects.not.toThrow("private live value");
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it("keeps live reads working when the backend lacks draft fields", async () => {
+  const query = vi
+    .fn()
+    .mockRejectedValueOnce(
+      new Error('Cannot query field "draft" on type "ModelRecord".'),
+    )
+    .mockResolvedValueOnce(storedRecord);
+  const ops = createMcpWorkspaceOps({ query } as unknown as CmssyClient);
+  expect(await ops.models.getRecord(RECORD_ID)).toMatchObject({
+    data: storedRecord.record.get.data,
+  });
+  expect(query.mock.calls[1]![0]).not.toMatch(/draft/i);
+});
+
+it("keeps model discovery working before drafts are supported", async () => {
+  const query = vi
+    .fn()
+    .mockResolvedValueOnce(model)
+    .mockRejectedValueOnce(
+      new Error('Cannot query field "drafts" on type "ModelDefinition".'),
+    )
+    .mockResolvedValueOnce(model);
+  const ops = createMcpWorkspaceOps({ query } as unknown as CmssyClient);
+  expect(await ops.models.get(MODEL_ID)).toMatchObject({ id: MODEL_ID });
+  expect(query.mock.calls[2]![0]).not.toMatch(/draft/i);
+});
+
+it("recognizes field validation errors returned with HTTP 400", async () => {
+  const fetcher = vi
+    .fn()
+    .mockResolvedValueOnce(
+      Response.json(
+        {
+          errors: [
+            { message: 'Cannot query field "hasDraft" on type "ModelRecord".' },
+          ],
+        },
+        { status: 400 },
+      ),
+    )
+    .mockResolvedValueOnce(Response.json({ data: storedRecord }));
+  vi.stubGlobal("fetch", fetcher);
+  try {
+    const ops = createMcpWorkspaceOps(
+      new CmssyClient("https://example.test", "test", MODEL_ID),
+    );
+    expect((await ops.models.getRecord(RECORD_ID))?.id).toBe(RECORD_ID);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

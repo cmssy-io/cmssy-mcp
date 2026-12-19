@@ -16,6 +16,7 @@ import type {
   BlockTypeDefinition,
   BlockUsageReport,
   ModelDetail,
+  RecordDraftResult,
   ImportResult,
   RecordBulkUpdateResult,
   ModelSummary,
@@ -95,6 +96,11 @@ import {
   CREATE_MODEL_DEFINITION_MUTATION,
   UPDATE_MODEL_DEFINITION_MUTATION,
   MODEL_RECORD_BY_ID_QUERY,
+  LEGACY_MODEL_RECORD_BY_ID_QUERY,
+  LEGACY_MODEL_DEFINITION_BY_ID_QUERY,
+  SAVE_RECORD_DRAFT_MUTATION,
+  PUBLISH_RECORD_DRAFT_MUTATION,
+  DISCARD_RECORD_DRAFT_MUTATION,
   PATCH_MODEL_RECORD_MUTATION,
   UPDATE_MODEL_RECORD_STATUS_MUTATION,
   SET_MODEL_RECORD_PUBLISHED_MUTATION,
@@ -485,6 +491,38 @@ async function resolveModel(
   return fetchModelById(client, match.id);
 }
 
+// Retry only a read rejected during validation by a pre-draft schema.
+function missingDraftSelection(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    /Cannot query field "(?:drafts?|draftFieldKeys|draftRev|hasDraft)" on type /.test(
+      error.message,
+    )
+  );
+}
+
+type RecordRead = {
+  record: {
+    get:
+      | (CompanyVatRow & {
+          id: string;
+          modelId: string;
+          status?: string | null;
+          published: boolean;
+          draft?: Record<string, unknown> | null;
+          draftRev?: number;
+          hasDraft?: boolean;
+          publicUrl?: string | null;
+          data?: Record<string, unknown> | null;
+          currencyPrices?: CurrencyPrice[] | null;
+          variantCurrencyPrices?: VariantCurrencyPrices[] | null;
+          createdAt?: string | null;
+          updatedAt?: string | null;
+        })
+      | null;
+  };
+};
+
 interface RawModelDefinition {
   id: string;
   urlPattern?: string | null;
@@ -506,6 +544,8 @@ interface RawModelDefinition {
   product: ModelDetail["product"];
   auth: ModelDetail["auth"];
   company?: ModelDetail["company"];
+  drafts?: boolean;
+  draftFieldKeys?: string[];
   uniqueFields?: string[] | null;
   updatedAt: string | null;
 }
@@ -833,6 +873,8 @@ function toModelDetail(m: RawModelDefinition): ModelDetail {
     product: m.product ?? null,
     auth: m.auth ?? null,
     company: m.company ?? null,
+    drafts: m.drafts,
+    draftFieldKeys: m.draftFieldKeys,
     uniqueFields: m.uniqueFields ?? [],
     urlPattern: m.urlPattern ?? null,
     fields: toProposedFields(m.fields ?? []),
@@ -855,9 +897,17 @@ export function createMcpWorkspaceOps(
       get: async (idOrSlug) => {
         const resolved = await resolveModel(client, idOrSlug);
         if (!resolved) return null;
-        const res = await client.query<{
-          model: { get: RawModelDefinition | null };
-        }>(MODEL_DEFINITION_BY_ID_QUERY, { id: resolved.id });
+        const res = await client
+          .query<{
+            model: { get: RawModelDefinition | null };
+          }>(MODEL_DEFINITION_BY_ID_QUERY, { id: resolved.id })
+          .catch((error: unknown) => {
+            if (!missingDraftSelection(error)) throw error;
+            return client.query<{ model: { get: RawModelDefinition | null } }>(
+              LEGACY_MODEL_DEFINITION_BY_ID_QUERY,
+              { id: resolved.id },
+            );
+          });
         if (!res.model.get) return null;
         return toModelDetail(res.model.get);
       },
@@ -1010,7 +1060,7 @@ export function createMcpWorkspaceOps(
               publicUrl?: string | null;
             } | null;
           };
-        }>(MODEL_RECORD_BY_ID_QUERY, { id: recordId });
+        }>(LEGACY_MODEL_RECORD_BY_ID_QUERY, { id: recordId });
         if (!recRes.record.get) return null;
         const rec = recRes.record.get;
         const model = await resolveModel(client, rec.modelId);
@@ -1087,25 +1137,45 @@ export function createMcpWorkspaceOps(
           url: res.record.create.publicUrl ?? null,
         };
       },
+      changeRecordDraft: async (input) => {
+        const target = {
+          id: input.recordId,
+          expectedDraftRev: input.expectedDraftRev,
+        };
+        switch (input.action) {
+          case "saveDraft": {
+            const { record } = await client.query<{
+              record: { saveDraft: RecordDraftResult };
+            }>(SAVE_RECORD_DRAFT_MUTATION, {
+              ...target,
+              data: input.data,
+              expectedBase: input.expectedBase,
+            });
+            return record.saveDraft;
+          }
+          case "publishDraft": {
+            const { record } = await client.query<{
+              record: { publishDraft: RecordDraftResult };
+            }>(PUBLISH_RECORD_DRAFT_MUTATION, target);
+            return record.publishDraft;
+          }
+          case "discardDraft": {
+            const { record } = await client.query<{
+              record: { discardDraft: RecordDraftResult };
+            }>(DISCARD_RECORD_DRAFT_MUTATION, target);
+            return record.discardDraft;
+          }
+        }
+      },
       getRecord: async (recordId) => {
-        const res = await client.query<{
-          record: {
-            get:
-              | (CompanyVatRow & {
-                  id: string;
-                  modelId: string;
-                  status?: string | null;
-                  published: boolean;
-                  publicUrl?: string | null;
-                  data?: Record<string, unknown> | null;
-                  currencyPrices?: CurrencyPrice[] | null;
-                  variantCurrencyPrices?: VariantCurrencyPrices[] | null;
-                  createdAt?: string | null;
-                  updatedAt?: string | null;
-                })
-              | null;
-          };
-        }>(MODEL_RECORD_BY_ID_QUERY, { id: recordId });
+        const res = await client
+          .query<RecordRead>(MODEL_RECORD_BY_ID_QUERY, { id: recordId })
+          .catch((error: unknown) => {
+            if (!missingDraftSelection(error)) throw error;
+            return client.query<RecordRead>(LEGACY_MODEL_RECORD_BY_ID_QUERY, {
+              id: recordId,
+            });
+          });
         const r = res.record.get;
         if (!r) return null;
         return {
@@ -1113,6 +1183,9 @@ export function createMcpWorkspaceOps(
           modelId: r.modelId,
           status: r.status ?? null,
           published: r.published,
+          draft: r.draft,
+          draftRev: r.draftRev,
+          hasDraft: r.hasDraft,
           data: r.data ?? {},
           ...toCompanyVat(r),
           currencyPrices: r.currencyPrices ?? [],

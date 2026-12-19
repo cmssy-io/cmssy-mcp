@@ -1051,7 +1051,6 @@ export const DELETE_FORM_SUBMISSION_MUTATION = `
 
 const MODEL_DEFINITION_FRAGMENT = `
   id
-  workspaceId
   name
   slug
   description
@@ -1089,9 +1088,7 @@ const MODEL_DEFINITION_FRAGMENT = `
   company { enabled }
   uniqueFields
   urlPattern
-  createdAt
   updatedAt
-  createdBy
   recordCount
 `;
 
@@ -1157,10 +1154,23 @@ const MODEL_AUTH_EMAIL_SELECTION = `
   }
 `;
 
+export const LEGACY_MODEL_DEFINITION_BY_ID_QUERY = `
+  query ModelDefinition($id: ID!) {
+    model {
+      get(id: $id) {
+        ${MODEL_DEFINITION_FRAGMENT}
+        ${MODEL_AUTH_EMAIL_SELECTION}
+      }
+    }
+  }
+`;
+
 export const MODEL_DEFINITION_BY_ID_QUERY = `
   query ModelDefinition($id: ID!) {
     model {
       get(id: $id) {
+        drafts
+        draftFieldKeys
         ${MODEL_DEFINITION_FRAGMENT}
         ${MODEL_AUTH_EMAIL_SELECTION}
       }
@@ -1217,10 +1227,27 @@ const PRODUCT_CURRENCY_PRICES_FRAGMENT = `
   }
 `;
 
+export const LEGACY_MODEL_RECORD_BY_ID_QUERY = `
+  query ModelRecord($id: ID!) {
+    record {
+      get(id: $id) {
+        ${MODEL_RECORD_FRAGMENT}
+        published
+        publicUrl
+        ${COMPANY_VAT_FRAGMENT}
+        ${PRODUCT_CURRENCY_PRICES_FRAGMENT}
+      }
+    }
+  }
+`;
+
 export const MODEL_RECORD_BY_ID_QUERY = `
   query ModelRecord($id: ID!) {
     record {
       get(id: $id) {
+        draft
+        draftRev
+        hasDraft
         ${MODEL_RECORD_FRAGMENT}
         published
         publicUrl
@@ -2705,6 +2732,45 @@ export const UPDATE_PREVIEW_URL_MUTATION = `
     siteConfig {
       update(input: $input) {
         previewUrl
+      }
+    }
+  }
+`;
+
+export const SAVE_RECORD_DRAFT_MUTATION = `
+  mutation SaveRecordDraft($id: ID!, $expectedDraftRev: Int!, $data: JSON!, $expectedBase: JSON!) {
+    record {
+      saveDraft(id: $id, expectedDraftRev: $expectedDraftRev, data: $data, expectedBase: $expectedBase) {
+        id
+        draftRev
+        hasDraft
+        published
+      }
+    }
+  }
+`;
+
+export const PUBLISH_RECORD_DRAFT_MUTATION = `
+  mutation PublishRecordDraft($id: ID!, $expectedDraftRev: Int!) {
+    record {
+      publishDraft(id: $id, expectedDraftRev: $expectedDraftRev) {
+        id
+        draftRev
+        hasDraft
+        published
+      }
+    }
+  }
+`;
+
+export const DISCARD_RECORD_DRAFT_MUTATION = `
+  mutation DiscardRecordDraft($id: ID!, $expectedDraftRev: Int!) {
+    record {
+      discardDraft(id: $id, expectedDraftRev: $expectedDraftRev) {
+        id
+        draftRev
+        hasDraft
+        published
       }
     }
   }

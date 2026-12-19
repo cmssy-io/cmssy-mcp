@@ -1,5 +1,11 @@
 # @cmssy/mcp-server
 
+## 0.159.0
+
+- Read saved record changes and revisions with `get_record`. Use
+  `save_record_draft`, `publish_record_draft` and `discard_record_draft`
+  on servers with record draft support. Live updates remain live (CMS-2515).
+
 ## 0.158.0
 
 - Upload large files directly to Media with `prepare_media_upload` and
