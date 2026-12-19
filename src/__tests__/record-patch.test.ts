@@ -197,3 +197,24 @@ describe("record visibility (CMS-2145)", () => {
     expect((await ops.models.getRecord(RECORD_ID))?.published).toBe(false);
   });
 });
+
+describe("record drafts", () => {
+  it("reads pending fields separately from live data and revision", async () => {
+    const draft = { skuLabel: "pending" };
+    const {client,sent} = clientAnswering([{record:{get:{...storedRecord.record.get,draft,draftRev:7,hasDraft:true}}}]);
+    expect(await createMcpWorkspaceOps(client).models.getRecord(RECORD_ID)).toMatchObject({draft,draftRev:7,hasDraft:true,data:storedRecord.record.get.data});
+    expect(sent[0]!.document).toContain("draftRev");
+  });
+
+  it.each(["saveDraft","publishDraft","discardDraft"] as const)("sends only %s with the observed revision",async(action)=>{
+    const ack = {id:RECORD_ID,hasDraft:action==="saveDraft",draftRev:8,published:false};
+    const {client,sent}=clientAnswering([{record:{[action]:ack}}]);
+    const target={recordId:RECORD_ID,expectedDraftRev:7};
+    const patch={data:{title:"next"},expectedBase:{title:"old"}};
+    const result=await createMcpWorkspaceOps(client).models.changeRecordDraft(action==="saveDraft"?{action,...target,...patch}:{action,...target});
+    expect(result).toEqual(ack);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.document).toContain(action+"(");
+    expect(sent[0]!.variables).toEqual({id:RECORD_ID,expectedDraftRev:7,...(action==="saveDraft"?patch:{})});
+  });
+});

@@ -16,6 +16,7 @@ import type {
   BlockTypeDefinition,
   BlockUsageReport,
   ModelDetail,
+  RecordDraftResult,
   ImportResult,
   RecordBulkUpdateResult,
   ModelSummary,
@@ -95,6 +96,9 @@ import {
   CREATE_MODEL_DEFINITION_MUTATION,
   UPDATE_MODEL_DEFINITION_MUTATION,
   MODEL_RECORD_BY_ID_QUERY,
+  SAVE_RECORD_DRAFT_MUTATION,
+  PUBLISH_RECORD_DRAFT_MUTATION,
+  DISCARD_RECORD_DRAFT_MUTATION,
   PATCH_MODEL_RECORD_MUTATION,
   UPDATE_MODEL_RECORD_STATUS_MUTATION,
   SET_MODEL_RECORD_PUBLISHED_MUTATION,
@@ -506,6 +510,8 @@ interface RawModelDefinition {
   product: ModelDetail["product"];
   auth: ModelDetail["auth"];
   company?: ModelDetail["company"];
+  drafts: boolean;
+  draftFieldKeys: string[];
   uniqueFields?: string[] | null;
   updatedAt: string | null;
 }
@@ -833,6 +839,8 @@ function toModelDetail(m: RawModelDefinition): ModelDetail {
     product: m.product ?? null,
     auth: m.auth ?? null,
     company: m.company ?? null,
+    drafts: m.drafts,
+    draftFieldKeys: m.draftFieldKeys,
     uniqueFields: m.uniqueFields ?? [],
     urlPattern: m.urlPattern ?? null,
     fields: toProposedFields(m.fields ?? []),
@@ -1087,6 +1095,30 @@ export function createMcpWorkspaceOps(
           url: res.record.create.publicUrl ?? null,
         };
       },
+      changeRecordDraft: async (input) => {
+        const target = { id: input.recordId, expectedDraftRev: input.expectedDraftRev };
+        switch (input.action) {
+          case "saveDraft": {
+            const { record } = await client.query<{ record: { saveDraft: RecordDraftResult } }>(
+              SAVE_RECORD_DRAFT_MUTATION,
+              { ...target, data: input.data, expectedBase: input.expectedBase },
+            );
+            return record.saveDraft;
+          }
+          case "publishDraft": {
+            const { record } = await client.query<{ record: { publishDraft: RecordDraftResult } }>(
+              PUBLISH_RECORD_DRAFT_MUTATION, target,
+            );
+            return record.publishDraft;
+          }
+          case "discardDraft": {
+            const { record } = await client.query<{ record: { discardDraft: RecordDraftResult } }>(
+              DISCARD_RECORD_DRAFT_MUTATION, target,
+            );
+            return record.discardDraft;
+          }
+        }
+      },
       getRecord: async (recordId) => {
         const res = await client.query<{
           record: {
@@ -1096,6 +1128,9 @@ export function createMcpWorkspaceOps(
                   modelId: string;
                   status?: string | null;
                   published: boolean;
+                  draft: Record<string, unknown> | null;
+                  draftRev: number;
+                  hasDraft: boolean;
                   publicUrl?: string | null;
                   data?: Record<string, unknown> | null;
                   currencyPrices?: CurrencyPrice[] | null;
@@ -1113,6 +1148,9 @@ export function createMcpWorkspaceOps(
           modelId: r.modelId,
           status: r.status ?? null,
           published: r.published,
+          draft: r.draft,
+          draftRev: r.draftRev,
+          hasDraft: r.hasDraft,
           data: r.data ?? {},
           ...toCompanyVat(r),
           currencyPrices: r.currencyPrices ?? [],

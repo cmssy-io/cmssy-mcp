@@ -1050,6 +1050,8 @@ export const DELETE_FORM_SUBMISSION_MUTATION = `
 // ─── Model Queries ───────────────────────────────────────────
 
 const MODEL_DEFINITION_FRAGMENT = `
+  drafts
+  draftFieldKeys
   id
   workspaceId
   name
@@ -1222,6 +1224,9 @@ export const MODEL_RECORD_BY_ID_QUERY = `
     record {
       get(id: $id) {
         ${MODEL_RECORD_FRAGMENT}
+        draft
+        draftRev
+        hasDraft
         published
         publicUrl
         ${COMPANY_VAT_FRAGMENT}
@@ -2705,6 +2710,45 @@ export const UPDATE_PREVIEW_URL_MUTATION = `
     siteConfig {
       update(input: $input) {
         previewUrl
+      }
+    }
+  }
+`;
+
+export const SAVE_RECORD_DRAFT_MUTATION = `
+  mutation SaveRecordDraft($id: ID!, $expectedDraftRev: Int!, $data: JSON!, $expectedBase: JSON!) {
+    record {
+      saveDraft(id: $id, expectedDraftRev: $expectedDraftRev, data: $data, expectedBase: $expectedBase) {
+        id
+        draftRev
+        hasDraft
+        published
+      }
+    }
+  }
+`;
+
+export const PUBLISH_RECORD_DRAFT_MUTATION = `
+  mutation PublishRecordDraft($id: ID!, $expectedDraftRev: Int!) {
+    record {
+      publishDraft(id: $id, expectedDraftRev: $expectedDraftRev) {
+        id
+        draftRev
+        hasDraft
+        published
+      }
+    }
+  }
+`;
+
+export const DISCARD_RECORD_DRAFT_MUTATION = `
+  mutation DiscardRecordDraft($id: ID!, $expectedDraftRev: Int!) {
+    record {
+      discardDraft(id: $id, expectedDraftRev: $expectedDraftRev) {
+        id
+        draftRev
+        hasDraft
+        published
       }
     }
   }

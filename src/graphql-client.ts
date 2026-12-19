@@ -1,3 +1,4 @@
+import { draftConflictMessage } from "@cmssy/ai-tools";
 import { clientHeaders } from "./client-marker.js";
 import { PACKAGE_VERSION } from "./package-version.js";
 
@@ -114,11 +115,11 @@ export class CmssyClient implements CmssyApi {
 
     const json = (await res.json()) as {
       data?: T;
-      errors?: Array<{ message: string }>;
+      errors?: Array<{ message: string; extensions?: Record<string, unknown> }>;
     };
 
     if (json.errors?.length) {
-      throw new Error(json.errors.map((e) => e.message).join("; "));
+      throw new Error(json.errors.map((e) => draftConflictMessage(e.extensions) ?? e.message).join("; "));
     }
 
     if (!json.data) {
