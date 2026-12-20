@@ -1,5 +1,15 @@
 # @cmssy/mcp-server
 
+## 0.160.0
+
+- Tools that write live model data declare `models:publish` next to
+  `models:edit` (CMS-2531, `@cmssy/ai-tools` 0.128.0): `publish_record_draft`,
+  the record import tools, product variants, tiers and currency prices,
+  `bulk_update_products`, `start_bulk_update_products`, `update_model`, price
+  lists and sales channels. The backend already refuses these calls without
+  the permission; the tool catalogue now names it. `create_record`,
+  `cancel_product_bulk_job` and `resume_product_bulk_job` describe the rule.
+
 ## 0.159.0
 
 - Read saved record changes and revisions with `get_record`. Use
