@@ -1,5 +1,12 @@
 # @cmssy/mcp-server
 
+## 0.160.1
+
+- `update_record` and `bulk_update_records` say when a call needs
+  `models:publish` (CMS-2531, `@cmssy/ai-tools` 0.128.1): changing a published
+  record, a record of a sign-in or company model, or `published` itself. Their
+  permissions stay `models:edit`.
+
 ## 0.160.0
 
 - Tools that write live model data declare `models:publish` next to
