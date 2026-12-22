@@ -73,6 +73,30 @@ describe("hosted server (CMS-2095)", () => {
     expect(withoutWorkspace).toStrictEqual([]);
   });
 
+  it("forwards the order field guard to GraphQL without persisting it in orderFields", async () => {
+    const { server, clients } = hosted();
+    const client = await connectServer(server);
+    const query = vi.mocked(clients["acme/shop"].query);
+    query.mockResolvedValueOnce({ siteConfig: { updateCart: { id: "cfg" } } });
+    const input = {
+      orderFields: [],
+      expectedOrderFields: [
+        { key: "note", label: { en: "Note" }, type: "text", options: [] },
+      ],
+    };
+
+    const result = await client.callTool({
+      name: "update_cart_config",
+      arguments: { workspace: "acme/shop", ...input },
+    });
+
+    expect(query).toHaveBeenCalledWith(
+      expect.stringContaining("updateCart(input: $input)"),
+      { input },
+    );
+    expect(JSON.parse(text(result))).toEqual({ id: "cfg" });
+  });
+
   it("runs a tool against the workspace the call names, and only that one", async () => {
     const { server, clients, resolveWorkspace } = hosted();
     const client = await connectServer(server);
