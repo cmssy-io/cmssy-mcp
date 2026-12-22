@@ -1,5 +1,12 @@
 # @cmssy/mcp-server
 
+## 0.161.0
+
+- `update_cart_config` accepts `expectedOrderFields` with the original ordered
+  definitions. Pass `[]` when adding the first field. If the stored list changed,
+  the backend rejects the whole update with `CONFLICT`. Omitting the argument
+  preserves the previous behavior (CMS-2594, `@cmssy/ai-tools` 0.129.0).
+
 ## 0.160.1
 
 - `update_record` and `bulk_update_records` say when a call needs
