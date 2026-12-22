@@ -73,17 +73,21 @@ describe("hosted server (CMS-2095)", () => {
     expect(withoutWorkspace).toStrictEqual([]);
   });
 
-  it("forwards the order field guard to GraphQL without persisting it in orderFields", async () => {
+  const note = { key: "note", label: { en: "Note" }, type: "text", options: [] };
+  it.each([
+    ["removing the last field", { orderFields: [], expectedOrderFields: [note] }],
+    [
+      "repairing a negative length",
+      {
+        orderFields: [{ ...note, minLength: 0 }],
+        expectedOrderFields: [{ ...note, minLength: -1 }],
+      },
+    ],
+  ])("forwards the order field guard separately when %s", async (_label, input) => {
     const { server, clients } = hosted();
     const client = await connectServer(server);
     const query = vi.mocked(clients["acme/shop"].query);
     query.mockResolvedValueOnce({ siteConfig: { updateCart: { id: "cfg" } } });
-    const input = {
-      orderFields: [],
-      expectedOrderFields: [
-        { key: "note", label: { en: "Note" }, type: "text", options: [] },
-      ],
-    };
 
     const result = await client.callTool({
       name: "update_cart_config",
