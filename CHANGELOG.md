@@ -1,5 +1,11 @@
 # @cmssy/mcp-server
 
+## 0.161.1
+
+- `update_cart_config` can compare older definitions with negative length
+  limits in `expectedOrderFields`. Replacement limits must still be non-negative
+  (CMS-2594, `@cmssy/ai-tools` 0.129.1).
+
 ## 0.161.0
 
 - `update_cart_config` accepts `expectedOrderFields` with the original ordered
