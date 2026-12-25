@@ -4,6 +4,13 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const { openSpy } = vi.hoisted(() => ({ openSpy: vi.fn() }));
+const { undiciFetch } = vi.hoisted(() => ({ undiciFetch: vi.fn() }));
+
+vi.mock("undici", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("undici")>()),
+  fetch: undiciFetch,
+}));
+
 vi.mock("node:fs/promises", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:fs/promises")>();
   openSpy.mockImplementation(actual.open);
@@ -220,11 +227,11 @@ describe("resolveUploadSource - filePath", () => {
 
 describe("resolveUploadSource - url", () => {
   afterEach(() => {
-    vi.unstubAllGlobals();
+    undiciFetch.mockReset();
   });
 
   it("fetches the url and uses the content-type header", async () => {
-    vi.stubGlobal("fetch", fetchResponding({ contentType: "image/svg+xml" }));
+    undiciFetch.mockImplementation(fetchResponding({ contentType: "image/svg+xml" }));
 
     const result = await resolveUploadSource({
       url: "https://example.com/brand/logo.svg?v=2",
@@ -235,8 +242,7 @@ describe("resolveUploadSource - url", () => {
   });
 
   it("lowercases the content-type header, which the backend accepts only in lowercase", async () => {
-    vi.stubGlobal(
-      "fetch",
+    undiciFetch.mockImplementation(
       fetchResponding({ contentType: "Image/JPEG; charset=binary" }),
     );
 
@@ -248,8 +254,7 @@ describe("resolveUploadSource - url", () => {
   });
 
   it("falls back to extension inference on an upper-case octet-stream", async () => {
-    vi.stubGlobal(
-      "fetch",
+    undiciFetch.mockImplementation(
       fetchResponding({ contentType: "Application/Octet-Stream" }),
     );
 
@@ -261,8 +266,7 @@ describe("resolveUploadSource - url", () => {
   });
 
   it("falls back to extension inference on octet-stream", async () => {
-    vi.stubGlobal(
-      "fetch",
+    undiciFetch.mockImplementation(
       fetchResponding({ contentType: "application/octet-stream" }),
     );
 
@@ -275,7 +279,7 @@ describe("resolveUploadSource - url", () => {
 
   it("refuses a private address without fetching it (CMS-2341)", async () => {
     const fetchSpy = fetchResponding({ contentType: "image/png" });
-    vi.stubGlobal("fetch", fetchSpy);
+    undiciFetch.mockImplementation(fetchSpy);
 
     await expect(
       resolveUploadSource({ url: "http://169.254.169.254/latest/meta-data" }),
@@ -288,11 +292,8 @@ describe("resolveUploadSource - url", () => {
       "uploads.example.com",
       "it resolves to 10.0.0.1",
     );
-    vi.stubGlobal(
-      "fetch",
-      vi
-        .fn()
-        .mockRejectedValue(new TypeError("fetch failed", { cause: refusal })),
+    undiciFetch.mockRejectedValue(
+      new TypeError("fetch failed", { cause: refusal }),
     );
 
     await expect(
@@ -304,7 +305,7 @@ describe("resolveUploadSource - url", () => {
     const failure = new TypeError("fetch failed", {
       cause: new Error("ECONNRESET"),
     });
-    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(failure));
+    undiciFetch.mockRejectedValue(failure);
 
     await expect(
       resolveUploadSource({ url: "https://example.com/a.png" }),
@@ -313,7 +314,7 @@ describe("resolveUploadSource - url", () => {
 
   it("fetches through the guarded dispatcher without following redirects itself (CMS-2341)", async () => {
     const fetchSpy = fetchResponding({ contentType: "image/png" });
-    vi.stubGlobal("fetch", fetchSpy);
+    undiciFetch.mockImplementation(fetchSpy);
 
     await resolveUploadSource({ url: "https://example.com/a.png" });
 
@@ -328,7 +329,7 @@ describe("resolveUploadSource - url", () => {
   });
 
   it("fails loudly on a non-2xx response", async () => {
-    vi.stubGlobal("fetch", fetchResponding({ ok: false, status: 404 }));
+    undiciFetch.mockImplementation(fetchResponding({ ok: false, status: 404 }));
 
     await expect(
       resolveUploadSource({ url: "https://example.com/missing.png" }),
@@ -338,7 +339,7 @@ describe("resolveUploadSource - url", () => {
 
 describe("resolveUploadSource - hosted policy (CMS-2095)", () => {
   afterEach(() => {
-    vi.unstubAllGlobals();
+    undiciFetch.mockReset();
   });
 
   it("refuses a filePath when the policy forbids local files, even for a file that exists", async () => {
@@ -356,9 +357,7 @@ describe("resolveUploadSource - hosted policy (CMS-2095)", () => {
     expect(fetchUrl).not.toHaveBeenCalled();
   });
 
-  it("fetches a url through the policy's fetch, not the global one", async () => {
-    const globalFetch = vi.fn();
-    vi.stubGlobal("fetch", globalFetch);
+  it("fetches a url through the policy's fetch, not the default one", async () => {
     const fetchUrl = vi.fn(() => Promise.reject(new Error("blocked by host")));
 
     await expect(
@@ -368,7 +367,7 @@ describe("resolveUploadSource - hosted policy (CMS-2095)", () => {
       ),
     ).rejects.toThrow("blocked by host");
     expect(fetchUrl).toHaveBeenCalledWith("http://10.0.0.1/a.png");
-    expect(globalFetch).not.toHaveBeenCalled();
+    expect(undiciFetch).not.toHaveBeenCalled();
   });
 });
 
