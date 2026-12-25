@@ -1,5 +1,11 @@
 # @cmssy/mcp-server
 
+## 0.161.2
+
+- `bulk_delete_products`, `start_bulk_delete_products` and
+  `get_product_bulk_job` say that a product with reserved stock is kept and
+  reported as `reserved` (CMS-2657, `@cmssy/ai-tools` 0.130.0).
+
 ## 0.161.1
 
 - `update_cart_config` can compare older definitions with negative length
