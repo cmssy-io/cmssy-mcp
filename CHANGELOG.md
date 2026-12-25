@@ -1,5 +1,11 @@
 # @cmssy/mcp-server
 
+## 0.161.3
+
+- `upload_media` with a `url` works on Node 26 again. It failed there with
+  `fetch failed`, because the built-in `fetch` of Node 26 does not accept the
+  connection guard this package uses (CMS-2341).
+
 ## 0.161.2
 
 - `bulk_delete_products`, `start_bulk_delete_products` and

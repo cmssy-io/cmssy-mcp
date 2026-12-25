@@ -1,6 +1,6 @@
 import { lookup as lookupCallback, type LookupAddress } from "node:dns";
 import { isIP, isIPv4, isIPv6, type LookupFunction } from "node:net";
-import { Agent } from "undici";
+import { Agent, fetch as undiciFetch } from "undici";
 
 export const MAX_UPLOAD_REDIRECTS = 5;
 
@@ -167,7 +167,7 @@ function refusalBehind(err: unknown): unknown {
 
 export async function guardedFetch(
   url: string,
-  fetchImpl: FetchImpl = (target, init) => fetch(target, init as RequestInit),
+  fetchImpl: FetchImpl = undiciFetch as unknown as FetchImpl,
   dispatcher: Agent = defaultDispatcher(),
 ): Promise<Response> {
   let current = assertFetchableUrl(url).href;
