@@ -1,3 +1,4 @@
+import { createWebhookReplayTool } from "./webhook-replay.js";
 import { createPrepareMediaUploadTool, createCompleteMediaUploadTool } from "./direct-media-upload.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CmssyApi } from "./graphql-client.js";
@@ -129,7 +130,6 @@ import {
   createWebhookTool,
   updateWebhookTool,
   rotateWebhookSecretTool,
-  redeliverWebhookDeliveryTool,
   deleteWebhookTool,
   listTeamTool,
   listRolesTool,
@@ -372,7 +372,7 @@ export function toolCatalogue(client: CmssyApi, uploadTool: AiTool): AiTool[] {
     createWebhookTool,
     updateWebhookTool,
     rotateWebhookSecretTool,
-    redeliverWebhookDeliveryTool,
+    createWebhookReplayTool(client),
     deleteWebhookTool,
 
     // ─── Email ───────────────────────────────────────────────────

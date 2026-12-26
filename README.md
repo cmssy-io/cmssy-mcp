@@ -418,6 +418,7 @@ return the signing secret **once** - it cannot be retrieved again.
 | `create_webhook`           | Create an endpoint; returns the endpoint + secret (once) |
 | `update_webhook`           | Partial update; pass `enabled` to enable/disable         |
 | `rotate_webhook_secret`    | Rotate the signing secret (returns new secret once)      |
+| `redeliver_webhook_delivery` | Preview with `previewOnly`. For a changed address, confirm with the operator and pass the preview’s `targetVersion`. Preview again after a conflict. |
 | `delete_webhook`           | Delete an endpoint                                       |
 
 Requires workspace permissions `WEBHOOKS_VIEW` (read) / `WEBHOOKS_MANAGE`

@@ -1,3 +1,4 @@
+import { createWebhookReplayTool } from "./webhook-replay.js";
 import { createPrepareMediaUploadTool, createCompleteMediaUploadTool } from "./direct-media-upload.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
@@ -50,6 +51,7 @@ export function hostedUploadPolicy(fetchUrl: FetchUrl): UploadSourcePolicy {
 }
 
 const CLIENT_BOUND_TOOLS: Record<string, (client: CmssyApi) => AiTool> = {
+  redeliver_webhook_delivery: createWebhookReplayTool,
   prepare_media_upload: createPrepareMediaUploadTool,
   complete_media_upload: createCompleteMediaUploadTool,
   update_region_settings: (client) =>
