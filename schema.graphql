@@ -644,6 +644,7 @@ enum AuditLogAction {
   MODEL_UPDATED
   ORDER_ANONYMIZED
   ORDER_CLOSED
+  ORDER_COMMIT_RECOVERY
   ORDER_DELETED
   ORDER_PAYMENT_APPROVED
   ORDER_PAYMENT_SETTLED
@@ -2032,6 +2033,11 @@ input CheckoutInput {
   """
   expectedTotal: Int
 
+  """
+  Use a random key (16-128 letters, digits, _ or -) per purchase. Retry with identical input, buyer and channel to recover an existing order.
+  """
+  idempotencyKey: String
+
   """Buyer's purchase-order reference, frozen on the order"""
   poNumber: String
   shippingAddress: ShippingAddressInput
@@ -2040,6 +2046,22 @@ input CheckoutInput {
   The workspace to serve. On the delivery route, POST /public/<org>/<workspace>/graphql, leave it out: the path names the workspace, and an id sent there has to be that workspace's. On /graphql, leaving it out addresses the workspace of the request (the site member's, else the x-workspace-id header's, else the token's or user's own) under the same access rules as an id sent; a request that has none is refused.
   """
   workspaceId: ID
+}
+
+input ClaimExternalOperationInput {
+  """
+  Only true when the original ERP can atomically check the hold, apply the original key once and persist the outcome.
+  """
+  confirmDeduplication: Boolean!
+
+  """
+  Read the original live reservation reference independently from your ERP.
+  """
+  holdReference: String!
+  key: String!
+  orderId: ID!
+  poolId: ID!
+  recoveryId: String!
 }
 
 type CommentUser {
@@ -2991,12 +3013,17 @@ type ExternalOperation {
   integrationId: ID!
   key: String!
   lines: [ExternalOperationLine!]!
+
+  """
+  One-use authorization for an orphaned COMMIT. Verify the original hold in the ERP before claiming.
+  """
+  recoveryId: String
   resolvedAt: DateTime
   returnId: ID
   sentAt: DateTime
 
   """
-  PENDING was never sent. UNKNOWN was sent and has no answer. CONFLICT got contradicting answers.
+  PENDING was never sent. UNKNOWN may have reached the ERP and has no final answer. CONFLICT got contradicting answers.
   """
   status: ExternalOperationStatus!
 }
@@ -3049,6 +3076,16 @@ type ExternalOrderPayment {
 
   """Why requestCapture would be refused now, null when it would not."""
   captureBlock: OrderPaymentBlock
+
+  """
+  The ERP refused the reservation but the original promotion use could not be released. Verify its identity and counter before retrying.
+  """
+  discountReturnPending: Boolean!
+
+  """
+  The order no longer holds a promotion use. Review money already collected before retrying the reservation.
+  """
+  discountReturned: Boolean!
 
   """
   True when the shop holds money for units this order will not get. Refund it, or reserve the units again.
@@ -4243,7 +4280,7 @@ type MediaUsageResponse {
 type MemberAuthConfig {
   afterLoginUrl: String!
   afterLogoutUrl: String!
-  allowRegistration: Boolean! @deprecated(reason: "Never enforced: siteMember.register ignores it. Close sign-up on the accounts model instead - ModelAuthConfig.registration = closed.")
+  allowRegistration: Boolean! @deprecated(reason: "Never enforced: siteMember.register ignores it. Close sign-up on the accounts model instead - ModelAuthConfig.registration = closed. Removed on or after 2027-08-01.")
   enabled: Boolean!
   loginButtonLabel: JSON!
   loginUrl: String!
@@ -5079,6 +5116,11 @@ type Order {
   items: [OrderItem!]!
   notes: String
   orderNumber: Int
+
+  """
+  Session only. A paid order whose COMMIT lost its webhook recipient. UNKNOWN permits reconciliation only.
+  """
+  orphanedCommit: ExternalOperation
   paidAt: DateTime
   paymentProvider: String
   paymentReference: String
@@ -5407,6 +5449,11 @@ type OrderMutations {
     """Order.updatedAt as you read it. CONFLICT when the order changed since."""
     version: DateTime!
   ): PaymentOperation!
+
+  """
+  Session only. After verifying the active hold in the original ERP, authorize its connector to claim one orphaned, unsent COMMIT. Replacing the ERP hold reference invalidates the previous grant.
+  """
+  beginCommitRecovery(holdReference: String!, key: String!, orderId: ID!): ExternalOperation!
   cancel(input: CancelOrderInput!): Order!
 
   """
@@ -5418,6 +5465,11 @@ type OrderMutations {
   Withdraw a requested or approved return that has no refund. Its units become returnable again.
   """
   cancelReturn(input: ReturnActionInput!): Order!
+
+  """
+  Integration only. Take responsibility once for an authorized unsent COMMIT. On timeout reconcile by the original key. Never execute from a status read.
+  """
+  claimExternalOperation(input: ClaimExternalOperationInput!): ExternalOperation!
 
   """
   Mark an order done. It reopens by itself if a later change leaves it unpaid or not fulfilled.
@@ -5535,7 +5587,7 @@ type OrderMutations {
   requestShipmentLabel(input: RequestShipmentLabelInput!): Order!
 
   """
-  Ask the external system for the units again after it refused them or the deadline passed. Refused while the previous attempt can still hold units.
+  Ask the external system for the units again after it refused them or the deadline passed. Refused while the previous attempt can still hold units. A returned discount must be available on its original terms. The price never changes.
   """
   reserveAgain(
     orderId: ID!
@@ -5915,6 +5967,16 @@ type OrderReturn {
   receivedAt: DateTime
 
   """
+  The remaining payment covers less than the outstanding value of these units.
+  """
+  refundLimitedByPayment: Boolean!
+
+  """
+  The imported discount could not be attributed safely. Supply a verified amount.
+  """
+  refundRequiresAmount: Boolean!
+
+  """
   Minor units of the order's currency - payments and refunds carry no currency of their own.
   """
   refundedAmount: Int!
@@ -5923,7 +5985,7 @@ type OrderReturn {
   status: OrderReturnStatus!
 
   """
-  What refundReturn records when no amount is sent; 0 once the return can no longer be refunded.
+  Default refund in minor units. Zero when no amount is due or manual verification is required.
   """
   suggestedRefund: Int!
   trackingNumber: String
@@ -8391,7 +8453,7 @@ type PublicPageQueries {
     The workspace to serve. On the delivery route, POST /public/<org>/<workspace>/graphql, leave it out: the path names the workspace, and a slug sent there does not change it. On /graphql the workspace of the request is addressed (the site member's, else the x-workspace-id header's, else the token's or user's own), and the slug is read only when the request has none; a request with neither is refused.
     """
     workspaceSlug: String
-  ): [PublicPage!]! @deprecated(reason: "Use listPage and follow nextCursor while hasMore is true.")
+  ): [PublicPage!]! @deprecated(reason: "Use listPage and follow nextCursor while hasMore is true. Removed on or after 2027-08-01.")
 
   """
   Published pages by creation time then ID, stable across editor reordering.
@@ -9187,7 +9249,7 @@ input RefundOrderInput {
 
 input RefundReturnInput {
   """
-  Defaults to what the returned units cost: their share of the order's discount taken off and any separately charged tax added, less what this return already refunded, capped at what is left refundable on the order.
+  Defaults to what the returned units cost: their original line discount or allocated order discount taken off and any separately charged tax added, less what this return already refunded, capped at what is left refundable on the order. Required when refundRequiresAmount is true.
   """
   amount: Int
   note: String
@@ -9218,6 +9280,11 @@ enum RelationType {
 }
 
 input ReportExternalOperationInput {
+  """
+  On the first successful RESERVE report, bind a stable reservation reference from the original ERP for future recovery.
+  """
+  holdReference: String
+
   """The key of the command, exactly as it was delivered."""
   key: String!
   orderId: ID!
