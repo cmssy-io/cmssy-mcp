@@ -1987,10 +1987,24 @@ export const ROTATE_WEBHOOK_SECRET_MUTATION = `
   }
 `;
 
-export const REDELIVER_WEBHOOK_DELIVERY_MUTATION = `
-  mutation RedeliverWebhookDelivery($deliveryId: ID!) {
+export const WEBHOOK_REPLAY_TARGET_QUERY = `
+  query WebhookReplayTarget($deliveryId: ID!) {
     webhook {
-      redeliver(deliveryId: $deliveryId) {
+      replayTarget(deliveryId: $deliveryId) {
+        event
+        changed
+        previousUrlLabel
+        urlLabel
+        version
+      }
+    }
+  }
+`;
+
+export const REDELIVER_WEBHOOK_DELIVERY_MUTATION = `
+  mutation RedeliverWebhookDelivery($deliveryId: ID!, $targetVersion: String) {
+    webhook {
+      redeliver(deliveryId: $deliveryId, targetVersion: $targetVersion) {
         id
         endpointId
         webhookId
