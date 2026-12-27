@@ -53,6 +53,7 @@ export interface StreamedFile {
 }
 
 export interface ResolvedUpload {
+  visibility: "private" | "public";
   bytes: Buffer | StreamedFile;
   filename: string;
   mimeType: string;
@@ -106,12 +107,18 @@ async function resolveFromFile(
     throw new Error("File exceeds the upload size supported by the API");
   // Check read permission before the API reserves the organization's quota.
   const probe = await open(target, READ_FLAGS);
+  let visibility: ResolvedUpload["visibility"];
   try {
     assertUnchanged(await probe.stat(), info);
+    const header = Buffer.alloc(Math.min(info.size, HEADER_SIZE));
+    const { bytesRead } = await probe.read(header, 0, header.length, 0);
+    if (bytesRead !== header.length) throw new Error("Incomplete file header");
+    visibility = uploadVisibility(mimeType, header, []);
   } finally {
     await probe.close();
   }
   return {
+    visibility,
     bytes: {
       byteLength: info.size,
       stream: () => fileStream(target, info),
@@ -201,22 +208,55 @@ async function readCapped(response: Response, source: string): Promise<Buffer> {
   return Buffer.concat(chunks);
 }
 
-// A remote Content-Type can lie. Reject conflicting document signals
-// before requesting a public upload, even after a redirect or rename.
-function rejectDisguisedDocument(
+const HEADER_SIZE = 4096;
+
+// Only auto-publish when the declared type and a known file signature agree.
+// Unknown formats can still be uploaded privately.
+function matchesMediaHeader(mime: string, header: Buffer): boolean {
+  const magic = header.subarray(0, 16).toString("hex");
+  const tag = (offset: number, value: string) =>
+    header.toString("latin1", offset, offset + value.length) === value;
+  switch (mime) {
+    case "image/png": return magic === "89504e470d0a1a0a0000000d49484452";
+    case "image/jpeg": return magic.startsWith("ffd8ff");
+    case "image/gif": return tag(0, "GIF87a") || tag(0, "GIF89a");
+    case "image/webp": return tag(0, "RIFF") && tag(8, "WEBPVP8");
+    case "image/avif": return tag(4, "ftypavif") || tag(4, "ftypavis");
+    case "image/x-icon": return magic.startsWith("00000100") && header.length >= 22 && header.readUInt16LE(4) > 0;
+    case "video/mp4": return tag(4, "ftyp") && /^(isom|iso[2-9]|mp4[12]|avc1|M4V )$/.test(header.toString("latin1", 8, 12));
+    case "video/quicktime": return tag(4, "ftypqt  ") || tag(4, "moov") || tag(4, "mdat");
+    case "video/webm": return magic.startsWith("1a45dfa3") && header.includes("webm");
+    case "audio/mpeg": return (header.length >= 10 && tag(0, "ID3") && header[3] >= 2 && header[3] <= 4) ||
+      (header.length >= 4 && header[0] === 0xff && (header[1] & 0xe6) === 0xe2);
+    case "audio/ogg": return tag(0, "OggS");
+    case "audio/wav": return tag(0, "RIFF") && tag(8, "WAVE");
+    default: return false;
+  }
+}
+
+function uploadVisibility(
   mimeType: string,
   bytes: Buffer,
   names: string[],
-): void {
-  if (mediaTypeFromMime(mimeType) === "document") return;
+): ResolvedUpload["visibility"] {
+  if (mediaTypeFromMime(mimeType) === "document") return "private";
   const documentName = names.some((name) => {
     const mime = mimeFromFilename(name.trim());
     return mime && mediaTypeFromMime(mime) === "document";
   });
-  const prefix = bytes.subarray(0, 8).toString("hex");
+  const header = bytes.subarray(0, HEADER_SIZE);
+  const prefix = header.subarray(0, 8).toString("hex");
+  const matches = matchesMediaHeader(mimeType, header);
+  // A PDF can follow a preamble, even one resembling a media signature.
+  // Distinguish PDF structure from a literal "%PDF-" in media metadata.
+  const pdfOffset = header.indexOf("%PDF-");
+  const pdf = pdfOffset >= 0 && (
+    !matches ||
+    /(?:%PDF-\d\.\d[ \t]*[\r\n]|\bendobj\b|%%EOF)/.test(header.toString("latin1", pdfOffset))
+  );
   if (
     documentName ||
-    bytes.subarray(0, 1024).toString("utf8").trimStart().startsWith("%PDF-") ||
+    pdf ||
     prefix === "d0cf11e0a1b11ae1" || // Word and Excel binary formats
     prefix.startsWith("504b0304") // ZIP, including DOCX and XLSX
   ) {
@@ -224,6 +264,7 @@ function rejectDisguisedDocument(
       "Document content or filename conflicts with the media type. Supply a matching document type and filename.",
     );
   }
+  return matches ? "public" : "private";
 }
 
 function resolveEmbeddedFile(url: string, filename?: string): ResolvedUpload {
@@ -254,8 +295,8 @@ function resolveEmbeddedFile(url: string, filename?: string): ResolvedUpload {
     throw new Error("Invalid embedded file encoding");
   }
   assertSize(bytes, "Embedded file");
-  rejectDisguisedDocument(mimeType, bytes, []);
   return {
+    visibility: uploadVisibility(mimeType, bytes, []),
     bytes,
     filename: filename || `upload.${extension}`,
     mimeType,
@@ -292,8 +333,8 @@ async function resolveFromUrl(
   // Decode encoded extensions even when another segment contains a literal %.
   const names = [filename, decodePath(new URL(url).pathname)];
   if (response.url) names.push(decodePath(new URL(response.url).pathname));
-  rejectDisguisedDocument(mimeType, bytes, names);
-  return { bytes, filename, mimeType };
+  const visibility = uploadVisibility(mimeType, bytes, names);
+  return { bytes, filename, mimeType, visibility };
 }
 
 export type FetchUrl = (url: string) => Promise<Response>;

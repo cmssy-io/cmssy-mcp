@@ -75,6 +75,19 @@ describe("resolveUploadSource - filePath", () => {
     expect(await new Response(result.bytes.stream().body).text()).toBe("<svg/>");
   });
 
+  it("inspects local bytes before authorizing a renamed document", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "cmssy-upload-"));
+    const filePath = join(dir, "cover.png");
+    try {
+      await writeFile(filePath, "%export\n%PDF-1.4");
+      await expect(resolveUploadSource({ filePath })).rejects.toThrow(/document/i);
+      await writeFile(filePath, "opaque");
+      expect(await resolveUploadSource({ filePath })).toMatchObject({ visibility: "private" });
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
   it("lets the filename rename the file, keeping its type", async () => {
     const dir = await mkdtemp(join(tmpdir(), "cmssy-upload-"));
     const filePath = join(dir, "IMG_0001.jpg");
@@ -412,6 +425,20 @@ describe("resolveUploadSource - size cap while reading (CMS-2095)", () => {
 });
 
 describe("embedded files", () => {
+  it.each(["%export\n", "GIF89a"])(
+    "refuses embedded PDFs even with a %s prefix",
+    async (prefix) => {
+      const payload = Buffer.from(prefix + "%PDF-1.4\n1 0 obj\n<< >>\nendobj\n%%EOF").toString("base64");
+      const url = `data:image/gif;base64,${payload}`;
+      await expect(resolveUploadSource({ url })).rejects.toThrow(/document/i);
+    },
+  );
+
+  it("keeps a mismatched media signature private", async () => {
+    const url = "data:image/png;base64,R0lGODlh";
+    expect(await resolveUploadSource({ url })).toMatchObject({ visibility: "private" });
+  });
+
   it("decodes a WebP for Media without fetching or using its payload as a name", async () => {
     const fetchUrl = vi.fn();
     const result = await resolveUploadSource(
@@ -422,6 +449,7 @@ describe("embedded files", () => {
       filename: "upload.webp",
       mimeType: "image/webp",
       bytes: Buffer.from("RIFF"),
+      visibility: "private",
     });
     expect(fetchUrl).not.toHaveBeenCalled();
   });

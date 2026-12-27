@@ -185,6 +185,8 @@ describe("hosted server (CMS-2095)", () => {
     ["100%brief%2Epdf", "cover.png", "opaque bytes"],
     ["download", "report.xlsx", "opaque bytes"],
     ["cover.png", undefined, "%PDF-1.7"],
+    ["preamble.png", undefined, "%export\n%PDF-1.4"],
+    ["offset.png", undefined, "X".repeat(1023) + "%PDF-1.4"],
     ["cover.png", undefined, "PK\x03\x04"],
   ] as const)("refuses a document labelled as an image before authorizing %s", async (path, filename, body) => {
     const { server, clients, fetchUrl } = hosted();
@@ -223,6 +225,22 @@ describe("hosted server (CMS-2095)", () => {
     },
   );
 
+  it("keeps unknown content private despite image headers and extension", async () => {
+    const { server, clients, fetchUrl } = hosted();
+    fetchUrl.mockResolvedValueOnce(new Response("opaque", {
+      headers: { "content-type": "image/png" },
+    }));
+    const client = await connectServer(server);
+    await client.callTool({
+      name: "upload_media",
+      arguments: { workspace: "acme/blog", url: "https://files.test/cover.png" },
+    });
+    expect(clients["acme/blog"]!.query).toHaveBeenCalledWith(
+      expect.any(String),
+      { filename: "cover.png", mimeType: "image/png", size: 6, visibility: "private" },
+    );
+  });
+
   it("keeps a correctly labelled document private on a hosted URL", async () => {
     const { server, clients, fetchUrl } = hosted();
     fetchUrl.mockResolvedValueOnce(new Response("%PDF-", {
@@ -240,10 +258,10 @@ describe("hosted server (CMS-2095)", () => {
   });
 
   it.each([
-    ["post.webp", "image/webp", "UklGRg==", 4],
+    ["post.webp", "image/webp", "UklGRhIAAABXRUJQVlA4IA==", 16],
     ["brief.pdf", "application/pdf", "JVBERi0=", 5],
-    ["clip.mp4", "video/mp4", "AAAAAA==", 4],
-    ["speech.mp3", "audio/mpeg", "SUQz", 3],
+    ["clip.mp4", "video/mp4", "AAAAGGZ0eXBpc29tAAAAAGlzb21tcDQy", 24],
+    ["speech.mp3", "audio/mpeg", "SUQzBAAAAAAAAA==", 10],
   ] as const)("routes %s to the selected workspace's Media upload", async (filename, mimeType, payload, size) => {
     const { server, clients, fetchUrl } = hosted();
     const client = await connectServer(server);
@@ -433,6 +451,21 @@ describe("direct Media uploads", () => {
       { ...file, mimeType, visibility },
     );
     expect(JSON.parse(text(first)).registration).not.toHaveProperty("visibility");
+  });
+
+  it("defaults to private when it cannot inspect direct PUT bytes", async () => {
+    const { server, clients } = hosted();
+    const client = await connectServer(server);
+    const query = vi.mocked(clients["acme/blog"].query);
+    query.mockResolvedValueOnce({ media: { authorizeUpload: { pathname } } });
+    await client.callTool({
+      name: "prepare_media_upload",
+      arguments: { workspace: "acme/blog", filename: "cover.png", size: 123 },
+    });
+    expect(query).toHaveBeenCalledWith(
+      expect.any(String),
+      { filename: "cover.png", size: 123, mimeType: "image/png", visibility: "private" },
+    );
   });
 
   it("reserves the exact size on the chosen workspace and registers only after the external PUT", async () => {

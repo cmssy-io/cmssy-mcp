@@ -23,7 +23,7 @@ const fileSchema = z.strictObject({
 });
 const prepareSchema = fileSchema.extend({
   visibility: z.enum(["private", "public"]).optional().describe(
-    "Final visibility. Documents default to private, images, audio and video to public. Confirm before making a document public.",
+    "Final visibility. Defaults to private because file bytes are sent directly to storage. Confirm before making a file public.",
   ),
 });
 const registrationSchema = fileSchema.extend({
@@ -70,7 +70,7 @@ export async function authorizeMediaUpload(
     AUTHORIZE_MEDIA_UPLOAD_MUTATION,
     {
       filename: file.filename, size: file.size, mimeType,
-      visibility: file.visibility ?? (mediaTypeFromMime(mimeType) === "document" ? "private" : "public"),
+      visibility: file.visibility ?? "private",
     },
   );
   return media.authorizeUpload;

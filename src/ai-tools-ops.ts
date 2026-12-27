@@ -2054,14 +2054,14 @@ export function createMcpWorkspaceOps(
         };
       },
       upload: async (input) => {
-        const { bytes, filename, mimeType } = await resolveUploadSource(
+        const { bytes, filename, mimeType, visibility } = await resolveUploadSource(
           input,
           uploadPolicy,
         );
         const size = bytes.byteLength;
         const { pathname, uploadUrl } = await authorizeMediaUpload(
           client,
-          { filename, size },
+          { filename, size, visibility },
           mimeType,
         );
         await putObject(uploadUrl, bytes, mimeType);
