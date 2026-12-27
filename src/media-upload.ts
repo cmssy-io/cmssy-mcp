@@ -1,6 +1,7 @@
 import { constants, type Stats } from "node:fs";
 import { open, realpath, stat } from "node:fs/promises";
 import { basename } from "node:path";
+import { unescape as decodePath } from "node:querystring";
 import type { MediaUploadInput } from "@cmssy/ai-tools";
 import { guardedFetch } from "./upload-fetch.js";
 
@@ -215,7 +216,7 @@ function rejectDisguisedDocument(
   const prefix = bytes.subarray(0, 8).toString("hex");
   if (
     documentName ||
-    bytes.subarray(0, 1024).includes("%PDF-") ||
+    bytes.subarray(0, 1024).toString("utf8").trimStart().startsWith("%PDF-") ||
     prefix === "d0cf11e0a1b11ae1" || // Word and Excel binary formats
     prefix.startsWith("504b0304") // ZIP, including DOCX and XLSX
   ) {
@@ -288,8 +289,9 @@ async function resolveFromUrl(
       `Cannot determine the mime type of "${url}" - pass a filename with a known extension`,
     );
   }
-  const names = [filename, decodeURIComponent(new URL(url).pathname)];
-  if (response.url) names.push(decodeURIComponent(new URL(response.url).pathname));
+  // Decode encoded extensions even when another segment contains a literal %.
+  const names = [filename, decodePath(new URL(url).pathname)];
+  if (response.url) names.push(decodePath(new URL(response.url).pathname));
   rejectDisguisedDocument(mimeType, bytes, names);
   return { bytes, filename, mimeType };
 }

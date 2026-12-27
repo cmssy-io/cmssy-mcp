@@ -182,6 +182,7 @@ describe("hosted server (CMS-2095)", () => {
   it.each([
     ["brief.pdf", undefined, "%PDF-1.7"],
     ["brief%2EPDF?download=1", "cover.png", "opaque bytes"],
+    ["100%brief%2Epdf", "cover.png", "opaque bytes"],
     ["download", "report.xlsx", "opaque bytes"],
     ["cover.png", undefined, "%PDF-1.7"],
     ["cover.png", undefined, "PK\x03\x04"],
@@ -198,6 +199,29 @@ describe("hosted server (CMS-2095)", () => {
     expect(text(result)).toMatch(/document/i);
     expect(clients["acme/blog"]!.query).not.toHaveBeenCalled();
   });
+
+  it.each(["embedded", "remote", "literal percent"] as const)(
+    "accepts PNG metadata mentioning PDF via %s",
+    async (source) => {
+      // A 1x1 PNG with the tEXt comment "Exported from %PDF-1.7".
+      const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAAHnRFWHRDb21tZW50AEV4cG9ydGVkIGZyb20gJVBERi0xLjeHproEAAAADElEQVR4nGNgYGAAAAAEAAH2FzhVAAAAAElFTkSuQmCC";
+      const { server, clients, fetchUrl } = hosted();
+      const path = source === "literal percent" ? "100%/cover.png" : "cover.png";
+      const url = source === "embedded" ? `data:image/png;base64,${png}` : `https://files.test/${path}`;
+      fetchUrl.mockResolvedValueOnce(new Response(Buffer.from(png, "base64"), {
+        headers: { "content-type": "image/png" },
+      }));
+      const client = await connectServer(server);
+      await client.callTool({
+        name: "upload_media",
+        arguments: { workspace: "acme/blog", url, filename: "cover.png" },
+      });
+      expect(clients["acme/blog"]!.query).toHaveBeenCalledWith(
+        expect.any(String),
+        { filename: "cover.png", mimeType: "image/png", size: 111, visibility: "public" },
+      );
+    },
+  );
 
   it("keeps a correctly labelled document private on a hosted URL", async () => {
     const { server, clients, fetchUrl } = hosted();
