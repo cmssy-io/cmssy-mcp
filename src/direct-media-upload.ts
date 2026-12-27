@@ -21,6 +21,11 @@ const fileSchema = z.strictObject({
     .max(2147483647)
     .describe("Exact file length in bytes"),
 });
+const prepareSchema = fileSchema.extend({
+  visibility: z.enum(["private", "public"]).optional().describe(
+    "Final visibility. Documents default to private, images, audio and video to public. Confirm before making a document public.",
+  ),
+});
 const registrationSchema = fileSchema.extend({
   pathname: z
     .string()
@@ -39,6 +44,7 @@ interface Ticket {
   maximumSizeInBytes: number;
 }
 interface Asset extends FileDetails {
+  visibility: string;
   id: string;
   url: string | null;
   type: string;
@@ -57,12 +63,15 @@ function directMime(filename: string): string {
 
 export async function authorizeMediaUpload(
   client: CmssyApi,
-  file: FileDetails,
+  file: z.infer<typeof prepareSchema>,
   mimeType: string,
 ) {
   const { media } = await client.query<{ media: { authorizeUpload: Ticket } }>(
     AUTHORIZE_MEDIA_UPLOAD_MUTATION,
-    { filename: file.filename, size: file.size, mimeType },
+    {
+      filename: file.filename, size: file.size, mimeType,
+      visibility: file.visibility ?? (mediaTypeFromMime(mimeType) === "document" ? "private" : "public"),
+    },
   );
   return media.authorizeUpload;
 }
@@ -93,12 +102,12 @@ export async function registerMediaUpload(
 
 export function createPrepareMediaUploadTool(
   client: CmssyApi,
-): AiTool<FileDetails, unknown> {
+): AiTool<z.infer<typeof prepareSchema>, unknown> {
   return {
     name: "prepare_media_upload",
     description:
-      "Reserve space for a public Media file up to the organization limit. Use for large local files when the caller can send HTTP PUT. Send the exact binary bytes directly to uploadUrl with the returned headers before validUntil. Keep this temporary URL private. Retry interrupted PUTs from the start using the same URL. After success pass registration to complete_media_upload in this workspace.",
-    inputSchema: fileSchema,
+      "Reserve space for a Media file up to the organization limit. Use for large local files when the caller can send HTTP PUT. Send the exact binary bytes directly to uploadUrl with the returned headers before validUntil. Keep this temporary URL private. Retry interrupted PUTs from the start using the same URL. After success pass registration to complete_media_upload in this workspace.",
+    inputSchema: prepareSchema,
     requiredPermissions: ["media:upload"],
     execute: async (file) => {
       const mime = directMime(file.filename);
@@ -123,7 +132,7 @@ export function createCompleteMediaUploadTool(
   return {
     name: "complete_media_upload",
     description:
-      "Register a public Media file after a successful direct PUT. Pass the fields of registration from prepare_media_upload unchanged in the same workspace. Use the returned asset url in content. If the result is uncertain check list_media before starting over.",
+      "Register a Media file after a successful direct PUT. Pass the fields of registration from prepare_media_upload unchanged in the same workspace. Only public files have a permanent public URL. Check visibility before linking. If the result is uncertain check list_media before starting over.",
     inputSchema: registrationSchema,
     requiredPermissions: ["media:upload"],
     execute: async (input) => {

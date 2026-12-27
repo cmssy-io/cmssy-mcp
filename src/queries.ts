@@ -332,9 +332,9 @@ export const MEDIA_ASSETS_QUERY = `
 `;
 
 export const AUTHORIZE_MEDIA_UPLOAD_MUTATION = `
-  mutation AuthorizeMediaUpload($filename: String!, $mimeType: String!, $size: Int!) {
+  mutation AuthorizeMediaUpload($filename: String!, $mimeType: String!, $size: Int!, $visibility: String!) {
     media {
-      authorizeUpload(filename: $filename, mimeType: $mimeType, size: $size, staged: true) {
+      authorizeUpload(filename: $filename, mimeType: $mimeType, size: $size, staged: true, visibility: $visibility) {
         pathname
         uploadUrl
         validUntil
@@ -349,6 +349,7 @@ export const REGISTER_MEDIA_UPLOAD_MUTATION = `
     media {
       upload(input: $input) {
         id
+        visibility
         url
         filename
         type

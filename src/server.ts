@@ -390,7 +390,7 @@ export function createServer(client: CmssyApi) {
   const sharedOps = createMcpWorkspaceOps(client);
   for (const tool of toolCatalogue(client, {
     ...uploadMediaTool,
-    description: "Stream a local filePath into public Media up to the organization limit. URL and base64 sources are limited to 50 MiB and request limits. Use the resulting asset url in content.",
+    description: "Stream a local filePath into Media up to the organization limit. URL and base64 sources are limited to 50 MiB and request limits. Documents default to private. Images, audio and video default to public.",
   })) {
     bindSharedTool(server, tool, sharedOps);
   }

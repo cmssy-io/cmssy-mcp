@@ -198,7 +198,7 @@ describe("hosted server (CMS-2095)", () => {
     expect(text(result)).toBe("queried acme/blog");
     expect(clients["acme/blog"]!.query).toHaveBeenCalledWith(
       expect.any(String),
-      { filename, mimeType, size },
+      { filename, mimeType, size, visibility: filename === "brief.pdf" ? "private" : "public" },
     );
     expect(fetchUrl).not.toHaveBeenCalled();
   });
@@ -358,6 +358,23 @@ describe("direct Media uploads", () => {
   const pathname = "acme/blog/uuid-report.pdf";
   const mimeType = "application/pdf";
 
+  it.each(["public", "private"] as const)("reserves an explicit %s destination on the chosen workspace", async (visibility) => {
+    const { server, clients } = hosted();
+    const client = await connectServer(server);
+    const query = vi.mocked(clients["acme/blog"].query);
+    query.mockResolvedValueOnce({ media: { authorizeUpload: { pathname } } });
+    const first = await client.callTool({
+      name: "prepare_media_upload",
+      arguments: { workspace: "acme/blog", ...file, visibility },
+    });
+    expect(first.isError).toBeFalsy();
+    expect(query).toHaveBeenCalledWith(
+      expect.stringContaining("visibility: $visibility"),
+      { ...file, mimeType, visibility },
+    );
+    expect(JSON.parse(text(first)).registration).not.toHaveProperty("visibility");
+  });
+
   it("reserves the exact size on the chosen workspace and registers only after the external PUT", async () => {
     const { server, clients, fetchUrl } = hosted();
     const client = await connectServer(server);
@@ -386,11 +403,12 @@ describe("direct Media uploads", () => {
     expect(query).toHaveBeenCalledTimes(1);
     expect(query).toHaveBeenCalledWith(
       expect.stringContaining("staged: true"),
-      { ...file, mimeType },
+      { ...file, mimeType, visibility: "private" },
     );
     const asset = {
       id: "asset",
-      url: "https://assets.example/report.pdf",
+      url: null,
+      visibility: "private",
       type: "document",
       ...file,
       mimeType,
