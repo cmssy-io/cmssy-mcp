@@ -200,6 +200,31 @@ async function readCapped(response: Response, source: string): Promise<Buffer> {
   return Buffer.concat(chunks);
 }
 
+// A remote Content-Type can lie. Reject conflicting document signals
+// before requesting a public upload, even after a redirect or rename.
+function rejectDisguisedDocument(
+  mimeType: string,
+  bytes: Buffer,
+  names: string[],
+): void {
+  if (mediaTypeFromMime(mimeType) === "document") return;
+  const documentName = names.some((name) => {
+    const mime = mimeFromFilename(name.trim());
+    return mime && mediaTypeFromMime(mime) === "document";
+  });
+  const prefix = bytes.subarray(0, 8).toString("hex");
+  if (
+    documentName ||
+    bytes.subarray(0, 1024).includes("%PDF-") ||
+    prefix === "d0cf11e0a1b11ae1" || // Word and Excel binary formats
+    prefix.startsWith("504b0304") // ZIP, including DOCX and XLSX
+  ) {
+    throw new Error(
+      "Document content or filename conflicts with the media type. Supply a matching document type and filename.",
+    );
+  }
+}
+
 function resolveEmbeddedFile(url: string, filename?: string): ResolvedUpload {
   const header = /^data:([^;,]{1,128});base64,/i.exec(url);
   const mimeType = header?.[1]?.toLowerCase();
@@ -228,6 +253,7 @@ function resolveEmbeddedFile(url: string, filename?: string): ResolvedUpload {
     throw new Error("Invalid embedded file encoding");
   }
   assertSize(bytes, "Embedded file");
+  rejectDisguisedDocument(mimeType, bytes, []);
   return {
     bytes,
     filename: filename || `upload.${extension}`,
@@ -262,6 +288,9 @@ async function resolveFromUrl(
       `Cannot determine the mime type of "${url}" - pass a filename with a known extension`,
     );
   }
+  const names = [filename, decodeURIComponent(new URL(url).pathname)];
+  if (response.url) names.push(decodeURIComponent(new URL(response.url).pathname));
+  rejectDisguisedDocument(mimeType, bytes, names);
   return { bytes, filename, mimeType };
 }
 

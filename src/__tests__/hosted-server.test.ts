@@ -41,7 +41,7 @@ function hosted() {
       role: "admin",
     },
   ]);
-  const fetchUrl = vi.fn(() => Promise.reject(new Error("fetch blocked")));
+  const fetchUrl = vi.fn((): Promise<Response> => Promise.reject(new Error("fetch blocked")));
   const server = createHostedServer({
     listWorkspaces,
     resolveWorkspace,
@@ -177,6 +177,42 @@ describe("hosted server (CMS-2095)", () => {
     });
     expect(text(fetched)).toBe("fetch blocked");
     expect(fetchUrl).toHaveBeenCalledWith("http://169.254.169.254/x");
+  });
+
+  it.each([
+    ["brief.pdf", undefined, "%PDF-1.7"],
+    ["brief%2EPDF?download=1", "cover.png", "opaque bytes"],
+    ["download", "report.xlsx", "opaque bytes"],
+    ["cover.png", undefined, "%PDF-1.7"],
+    ["cover.png", undefined, "PK\x03\x04"],
+  ] as const)("refuses a document labelled as an image before authorizing %s", async (path, filename, body) => {
+    const { server, clients, fetchUrl } = hosted();
+    fetchUrl.mockResolvedValueOnce(new Response(body, {
+      headers: { "content-type": "image/png" },
+    }));
+    const client = await connectServer(server);
+    const result = await client.callTool({
+      name: "upload_media",
+      arguments: { workspace: "acme/blog", url: `https://files.test/${path}`, filename },
+    });
+    expect(text(result)).toMatch(/document/i);
+    expect(clients["acme/blog"]!.query).not.toHaveBeenCalled();
+  });
+
+  it("keeps a correctly labelled document private on a hosted URL", async () => {
+    const { server, clients, fetchUrl } = hosted();
+    fetchUrl.mockResolvedValueOnce(new Response("%PDF-", {
+      headers: { "content-type": "application/pdf" },
+    }));
+    const client = await connectServer(server);
+    await client.callTool({
+      name: "upload_media",
+      arguments: { workspace: "acme/blog", url: "https://files.test/brief.pdf" },
+    });
+    expect(clients["acme/blog"]!.query).toHaveBeenCalledWith(
+      expect.any(String),
+      { filename: "brief.pdf", mimeType: "application/pdf", size: 5, visibility: "private" },
+    );
   });
 
   it.each([

@@ -83,7 +83,7 @@ Full policy: <https://www.cmssy.com/privacy>. Contact: contact@cmssy.com.
 
 - **What this server collects**: nothing of its own. It keeps no local database, writes no files and sends nothing to any analytics service.
 - **What it sends, and where**: each tool call becomes a GraphQL request to the Cmssy API (`https://api.cmssy.io` unless you set `CMSSY_API_URL`), carrying your API token, your workspace ID, the tool's arguments, the client name and version, and the name of the tool being run. The Cmssy API records one usage event per tool call from those last two.
-- **Files and URLs**: `upload_media` accepts a local file path (stdio only), a public URL or a base64 data URL. It uploads the bytes to the Cmssy storage URL the API returns. For a small file, pass `url` as `data:image/webp;base64,<encoded bytes>` and an optional matching `filename`. This works for raster images, audio, video, PDF, Word and Excel files subject to request and upload limits. Use the returned asset URL in rich text. Remote downloads require a public HTTP(S) address: loopback, private, link-local, NAT64/6to4 and `*.local`/`*.internal` hosts are refused, also behind a redirect. The download connects directly, not through `HTTP(S)_PROXY`.
+- **Files and URLs**: `upload_media` accepts a local file path (stdio only), a public URL or a base64 data URL. It uploads the bytes to the Cmssy storage URL the API returns. For a small file, pass `url` as `data:image/webp;base64,<encoded bytes>` and an optional matching `filename`. This works for raster images, audio, video, PDF, Word and Excel files subject to request and upload limits. Only public assets have a permanent URL for rich text. Documents default to private. Remote downloads require a public HTTP(S) address: loopback, private, link-local, NAT64/6to4 and `*.local`/`*.internal` hosts are refused, also behind a redirect. The download connects directly, not through `HTTP(S)_PROXY`.
 - **Usage and storage**: the Cmssy API stores workspace content (pages, records, media, orders, customers) as described in the policy above, in the European Union. Content is not sold and not used to train AI models.
 - **Third-party sharing**: the server talks to the Cmssy API and the Cmssy storage URL only, plus any URL you hand to `upload_media`. Third parties the Cmssy service itself uses are listed in the policy.
 - **Data retention**: the server keeps nothing after a call returns. Workspace data stays until you delete it or close your account; retention periods are in the policy.
@@ -99,17 +99,20 @@ even earlier.
 For hosted MCP use a client that can PUT a local file directly to storage.
 The same organization upload limit and storage quota apply as in Media.
 Version 0.158.0 requires an API with staged Media authorization and initial alt text.
-The temporary PUT targets private storage. Registration copies the file
-to a distinct public key and sets alt text in the site default language.
+The temporary PUT targets private storage. Registration applies the visibility
+chosen during preparation and sets alt text in the site default language.
 
 1. Call `prepare_media_upload` with `workspace`, `filename` (for example
-   `report.pdf`) and `size` in bytes. This reserves storage for a public file.
+   `report.pdf`) and `size` in bytes. Documents default to `private`. Images,
+   audio and video default to `public`. Set `visibility` to override the default.
+   Only request `public` for a document after confirming it may be published.
 2. PUT the original binary file to the temporary `uploadUrl` with the returned
    headers. Keep the URL private. Do not send API credentials to storage.
    Retry an interrupted PUT from the start before `validUntil`.
 3. After a successful PUT, call `complete_media_upload` with the same
    `workspace` and the fields of `registration` at the top level. Optionally
-   include `folderId`, `tags` or `alt`. Use the returned asset URL in content.
+   include `folderId`, `tags` or `alt`. Check the returned `visibility` before
+   linking. Only public files have a permanent public URL.
    If the response is lost, check `list_media` before uploading again.
 
 
