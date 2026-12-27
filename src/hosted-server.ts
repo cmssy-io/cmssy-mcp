@@ -98,7 +98,7 @@ export function createHostedServer(options: HostedServerOptions): McpServer {
     {
       ...uploadMediaFromUrlTool,
       description:
-        "Upload a file to workspace Media from a public HTTPS URL or a base64 data URL (raster images, audio, video, PDF, Word, Excel, up to 50 MB subject to request limits). Documents default to private. Images, audio and video default to public. For large files or explicit visibility use prepare_media_upload and complete_media_upload. For rich text, upload each image first and use the returned url as img src. Never embed base64 in post HTML.",
+        "Upload a file to workspace Media from a public HTTPS URL or a base64 data URL (raster images, audio, video, PDF, Word, Excel, up to 50 MB subject to request limits). Only recognized raster images, audio and video default to public. Documents and unrecognized signatures stay private. For large files or explicit visibility use prepare_media_upload and complete_media_upload. For rich text, only use the permanent url of a public image as img src. Never embed base64 in post HTML.",
       inputSchema: z.strictObject({
         ...uploadMediaFromUrlTool.inputSchema.shape,
         url: z.url().describe("Public HTTPS URL or data:<mime-type>;base64,<encoded bytes>"),
