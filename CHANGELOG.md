@@ -1,5 +1,12 @@
 # @cmssy/mcp-server
 
+## 0.162.0
+
+- Media uploads default to private for documents and unrecognized bytes.
+  Only recognized raster images, audio and video default to public.
+  Staged uploads accept an explicit visibility choice. Check the returned
+  visibility before linking a file (CMS-2729).
+
 ## 0.161.3
 
 - `upload_media` with a `url` works on Node 26 again. It failed there with
